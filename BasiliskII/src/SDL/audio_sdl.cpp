@@ -395,7 +395,17 @@ void AudioExit(void)
 {
 	// Close audio device
 	audio_initialized = false;
+	const bool had_host_device = host_device_open;
 	close_audio();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	// The app exits right after this (QuitEmulator). SDL_CloseAudio() disposes the
+	// AudioQueue asynchronously: iOS keeps its buffers about 0.2 s longer. Exiting
+	// before that crashed or hung audiomxd, once into a kernel panic (2026-12-20).
+	if (had_host_device)
+		SDL_Delay(500);
+#else
+	(void)had_host_device;
+#endif
 #ifdef BINCUE
 	ExitBinCue();
 #endif
