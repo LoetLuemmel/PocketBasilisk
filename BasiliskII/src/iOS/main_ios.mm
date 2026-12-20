@@ -23,6 +23,7 @@
 #import "PocketShaver-Swift-ObjCHeader.h"
 
 int basilisk_main(int argc, char **argv);   // Unix/main_unix.cpp
+void pb_start_control_port(void);           // pb_control.mm
 extern "C" void objc_initOverlayViewController(void);   // PocketShaver's OverlayViewControllerObjC.mm
 
 
@@ -183,6 +184,7 @@ static int pb_sdl_main(int argc, char *argv[])
 	[PocketBasiliskBoot prepareSettings];	// PocketShaver settings: Ethernet address, touch input
 	start_audio_session();
 	watch_app_activity();
+	pb_start_control_port();
 	return basilisk_main((int)args.size() - 1, args.data());
 }
 

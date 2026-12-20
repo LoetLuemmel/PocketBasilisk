@@ -117,6 +117,7 @@ targets:
       - path: "../iOS/PocketBasiliskSettings.swift"
       - path: "../iOS/pb_stubs.mm"
       - path: "../iOS/pb_sigsegv.cpp"
+      - path: "../iOS/pb_control.mm"
       - path: "../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Services/Performance counter/PerformanceCounterObjC.mm"
       - path: "../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/Graphics/Resolutions/Monitor Resolution Handling/MonitorResolutionsObjC.mm"
       - path: "../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/Network/PreferencesNetworkCells.swift"
