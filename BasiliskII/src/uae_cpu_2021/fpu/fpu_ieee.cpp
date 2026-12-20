@@ -102,6 +102,7 @@
 #ifdef FPU_IEEE
 
 #include <cstdio>
+#include <cstdlib>
 #include "memory.h"
 #include "readcpu.h"
 #include "newcpu.h"
@@ -530,113 +531,79 @@ PRIVATE inline void FFPU extract_double(fpu_register const & src,
 }
 
 // to_pack
+/*
+ * Packed decimal (FMOVE.P). The conversions go through the C library's
+ * correctly rounded printf/strtod instead of repeated multiplication by ten,
+ * and FMOVE.P to memory honours the k-factor (static {#k} and dynamic {Dn}):
+ *   k > 0   k significant digits (at most 17)
+ *   k <= 0  -k digits right of the decimal point
+ * Programs such as FoxPro 2.5 format numbers with FMOVE.P <ea>{Dn}, which
+ * used to raise an F-line trap here (error 10 in the guest).
+ */
 PRIVATE inline fpu_register FFPU make_packed(uae_u32 wrd1, uae_u32 wrd2, uae_u32 wrd3)
 {
 	fpu_register d;
 	bool sm = (wrd1 & 0x80000000) != 0;
 	bool se = (wrd1 & 0x40000000) != 0;
 	int exp = (wrd1 & 0x7fff0000) >> 16;
-	unsigned int dig;
-	fpu_register pwr;
-	
+
 	if (exp == 0x7fff)
 	{
 		if ((wrd2 & 0x7fffffff) == 0 && wrd3 == 0)
-		{
 			make_inf(d, sm);
-		} else
-		{
+		else
 			make_nan(d, sm);
-		}
 		return d;
 	}
-	dig = wrd1 & 0x0000000f;
-	if (dig == 0 && wrd2 == 0 && wrd3 == 0)
+	if ((wrd1 & 0xf) == 0 && wrd2 == 0 && wrd3 == 0)
 	{
 		make_zero(d, sm);
 		return d;
 	}
 
-	/*
-	 * Convert the bcd exponent to binary by successive adds and
-	 * muls. Set the sign according to SE. Subtract 16 to compensate
-	 * for the mantissa which is to be interpreted as 17 integer
-	 * digits, rather than 1 integer and 16 fraction digits.
-	 * Note: this operation can never overflow.
-	 */
-	exp = ((wrd1 >> 24) & 0xf);
-	exp = exp * 10 + ((wrd1 >> 20) & 0xf);
-	exp = exp * 10 + ((wrd1 >> 16) & 0xf);
-	if (se)
-		exp = -exp;
-	/* sub to compensate for shift of mant */
-	exp = exp - 16;
-	
-	/*
-	 * Convert the bcd mantissa to binary by successive
-	 * adds and muls. Set the sign according to SM.
-	 * The mantissa digits will be converted with the decimal point
-	 * assumed following the least-significant digit.
-	 * Note: this operation can never overflow.
-	 */
-	d = wrd1 & 0xf;
-	d = (d * LD(10.0)) + ((wrd2 >> 28) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >> 24) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >> 20) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >> 16) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >> 12) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >>  8) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2 >>  4) & 0xf);
-	d = (d * LD(10.0)) + ((wrd2      ) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >> 28) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >> 24) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >> 20) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >> 16) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >> 12) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >>  8) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3 >>  4) & 0xf);
-	d = (d * LD(10.0)) + ((wrd3      ) & 0xf);
-
-	/* Check the sign of the mant and make the value in fp0 the same sign. */
+	char str[40], *cp = str;
 	if (sm)
-		d = -d;
-	
-	/*
-	 * Calculate power-of-ten factor from exponent.
-	 */
-	if (exp < 0)
-	{
-		exp = -exp;
-		pwr = POWL(LD(10.0), exp);
-		d = d / pwr;
-	} else
-	{
-		pwr = POWL(LD(10.0), exp);
-		d = d * pwr;
-	}
+		*cp++ = '-';
+	*cp++ = (char)('0' + (wrd1 & 0xf));
+	*cp++ = '.';
+	for (int sh = 28; sh >= 0; sh -= 4)
+		*cp++ = (char)('0' + ((wrd2 >> sh) & 0xf));
+	for (int sh = 28; sh >= 0; sh -= 4)
+		*cp++ = (char)('0' + ((wrd3 >> sh) & 0xf));
+	*cp++ = 'e';
+	if (se)
+		*cp++ = '-';
+	*cp++ = (char)('0' + ((wrd1 >> 12) & 0xf));	/* fourth exponent digit */
+	*cp++ = (char)('0' + ((wrd1 >> 24) & 0xf));
+	*cp++ = (char)('0' + ((wrd1 >> 20) & 0xf));
+	*cp++ = (char)('0' + ((wrd1 >> 16) & 0xf));
+	*cp = 0;
+	d = (fpu_register)strtold(str, NULL);
 
-	fpu_debug(("make_packed(%X,%X,%X) = %.04f\n",wrd1,wrd2,wrd3,(double)d));
+	fpu_debug(("make_packed(%X,%X,%X) = %s\n",wrd1,wrd2,wrd3,str));
 	return d;
 }
 
-// from_pack
-PRIVATE inline void FFPU extract_packed(fpu_register const & src, uae_u32 * wrd1, uae_u32 * wrd2, uae_u32 * wrd3)
+/* Digits of |d| rounded to len significant digits; returns the decimal exponent. */
+static int packed_digits(long double d, int len, char *digits)
 {
-	fpu_register pwr;
-	int exp;
-	fpu_register d;
-	bool sm, se;
-	int dig;
-	
+	char buf[64];
+	snprintf(buf, sizeof buf, "%.*Le", len - 1, d);
+	int n = 0;
+	const char *cp = buf;
+	for (; *cp && *cp != 'e'; cp++)
+		if (*cp >= '0' && *cp <= '9')
+			digits[n++] = *cp;
+	while (n < 17)
+		digits[n++] = '0';
+	return *cp == 'e' ? atoi(cp + 1) : 0;
+}
+
+PRIVATE inline void FFPU extract_packed(fpu_register const & src, int k, uae_u32 * wrd1, uae_u32 * wrd2, uae_u32 * wrd3)
+{
+	bool sm = isneg(src);
+
 	*wrd1 = *wrd2 = *wrd3 = 0;
-	
-	d = src;
-	sm = false;
-	if (isneg(src))
-	{
-		d = -d;
-		sm = true;
-	}
 
 	if (isnan(src))
 	{
@@ -648,63 +615,49 @@ PRIVATE inline void FFPU extract_packed(fpu_register const & src, uae_u32 * wrd1
 	if (isinf(src))
 	{
 		*wrd1 = sm ? 0xffff0000 : 0x7fff0000;
-		*wrd2 = *wrd3 = 0;
 		return;
 	}
 	if (iszero(src))
 	{
 		*wrd1 = sm ? 0x80000000 : 0x00000000;
-		*wrd2 = *wrd3 = 0;
 		return;
 	}
-	sm = false;
-	if (isneg(src))
-	{
+
+	long double d = (long double)src;
+	if (d < 0)
 		d = -d;
-		sm = true;
-	}
-	exp = (int)floor(LOG10L(d));
-	se = false;
-	if (exp < 0)
+
+	char digits[17];
+	int exp = packed_digits(d, 17, digits);		/* ILOG */
+	int len;
+	if (k > 0)
+		len = k > 17 ? 17 : k;
+	else
 	{
+		len = exp + 1 - k;
+		if (len > 17) len = 17;
+		if (len < 1) len = 1;
+	}
+	exp = packed_digits(d, len, digits);	/* a carry (9.996 -> 1.00e1) raises exp */
+
+	*wrd1 = digits[0] - '0';
+	for (int i = 0; i < 8; i++)
+		*wrd2 |= (uae_u32)(digits[1 + i] - '0') << (28 - 4 * i);
+	for (int i = 0; i < 8; i++)
+		*wrd3 |= (uae_u32)(digits[9 + i] - '0') << (28 - 4 * i);
+
+	bool se = exp < 0;
+	if (se)
 		exp = -exp;
-		se = true;
-		pwr = POWL(LD(10.0), exp);
-		d = d * pwr;
-	} else
-	{
-		pwr = POWL(LD(10.0), exp);
-		d = d / pwr;
-	}
-	dig = (int)d; d = LD(10) * (d - dig); *wrd1 |= dig;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig << 28;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig << 24;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig << 20;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig << 16;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig << 12;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig <<  8;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig <<  4;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd2 |= dig;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig << 28;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig << 24;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig << 20;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig << 16;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig << 12;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig <<  8;
-	dig = (int)d; d = LD(10) * (d - dig); *wrd3 |= dig <<  4;
-	dig = (int)d;                         *wrd3 |= dig;
-	
-	dig = (exp / 100) % 10;
-	*wrd1 |= dig << 24;
-	dig = (exp / 10) % 10;
-	*wrd1 |= dig << 20;
-	dig = (exp) % 10;
-	*wrd1 |= dig << 16;
+	*wrd1 |= (uae_u32)((exp / 100) % 10) << 24;
+	*wrd1 |= (uae_u32)((exp / 10) % 10) << 20;
+	*wrd1 |= (uae_u32)(exp % 10) << 16;
+	*wrd1 |= (uae_u32)((exp / 1000) % 10) << 12;
 	if (sm)
 		*wrd1 |= 0x80000000;
 	if (se)
 		*wrd1 |= 0x40000000;
-	fpu_debug(("extract_packed(%.04f) = %X,%X,%X\n",(double)src,*wrd1,*wrd2,*wrd3));
+	fpu_debug(("extract_packed(%.04f,k=%d) = %X,%X,%X\n",(double)src,k,*wrd1,*wrd2,*wrd3));
 }
 
 PRIVATE inline int FFPU get_fp_value (uae_u32 opcode, uae_u16 extra, fpu_register & src)
@@ -898,8 +851,8 @@ PRIVATE inline int FFPU put_fp_value (uae_u32 opcode, uae_u16 extra, fpu_registe
 	int mode;
 	int reg;
 	uae_u32 ad;
-	static int sz1[8] = {4, 4, 12, 12, 2, 8, 1, 0};
-	static int sz2[8] = {4, 4, 12, 12, 2, 8, 2, 0};
+	static int sz1[8] = {4, 4, 12, 12, 2, 8, 1, 12};
+	static int sz2[8] = {4, 4, 12, 12, 2, 8, 2, 12};
 
 	// fpu_debug(("put_fp_value(%.04f,%X,%X)\n",(float)value,(int)opcode,(int)extra));
 
@@ -996,10 +949,14 @@ PRIVATE inline int FFPU put_fp_value (uae_u32 opcode, uae_u16 extra, fpu_registe
 			put_long (ad, wrd3);
 		}
 		break;
-	case 3:
+	case 3:	/* packed, static k-factor {#k} */
+	case 7:	/* packed, dynamic k-factor {Dn} */
 		{
 			uae_u32 wrd1, wrd2, wrd3;
-			extract_packed(value, &wrd1, &wrd2, &wrd3);
+			int k = (size == 3) ? (extra & 0x7f) : (m68k_dreg (regs, (extra >> 4) & 7) & 0x7f);
+			if (k & 0x40)
+				k -= 0x80;
+			extract_packed(value, k, &wrd1, &wrd2, &wrd3);
 			put_long (ad, wrd1);
 			ad += 4;
 			put_long (ad, wrd2);

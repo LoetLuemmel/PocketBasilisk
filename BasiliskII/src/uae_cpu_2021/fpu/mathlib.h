@@ -1205,12 +1205,26 @@ DEFINE_ROUND_FUNC(even, CW_RC_NEAR)
 #define fp_round_to_plus_infinity(x) fp_ceil(x)
 #endif
 
+/*
+ * Without x87 assembly (e.g. arm64) these used to be ((int)(x)) and
+ * ((int)((x) + 0.5)): they clipped at +-2^31 and rounded -7.25 to -6 and
+ * 12.5 to 13. The 68881 rounds to nearest-even over the full range, and
+ * SANE (FP68K on a Quadra ROM uses the FPU) relies on it: FoxPro 2.5 printed
+ * every number as 0. x - remainder(x, 1) is round-half-even in any host
+ * rounding mode.
+ */
 #ifndef fp_round_to_zero
-#define fp_round_to_zero(x) ((int)(x))
+#define fp_round_to_zero(x) truncl(x)
 #endif
 
 #ifndef fp_round_to_nearest
-#define fp_round_to_nearest(x) ((int)((x) + 0.5))
+static inline fpu_extended fp_do_round_half_even(fpu_extended x)
+{
+	if (!isfinite(x))
+		return x;
+	return copysignl(x - remainderl(x, 1.0L), x);
+}
+#define fp_round_to_nearest(x) fp_do_round_half_even(x)
 #endif
 
 #ifndef fp_round_to_even

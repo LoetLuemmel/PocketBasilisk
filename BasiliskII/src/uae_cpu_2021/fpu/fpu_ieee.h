@@ -130,7 +130,7 @@ PRIVATE inline fpu_register FFPU make_packed(
 );
 
 PRIVATE inline void FFPU extract_packed(
-	fpu_register const & src, uae_u32 * wrd1, uae_u32 * wrd2, uae_u32 * wrd3
+	fpu_register const & src, int k, uae_u32 * wrd1, uae_u32 * wrd2, uae_u32 * wrd3
 );
 
 PRIVATE inline int FFPU get_fp_value(
