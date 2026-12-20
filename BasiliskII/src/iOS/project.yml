@@ -1,0 +1,146 @@
+# PocketBasilisk proof of concept: Basilisk II (68k) for iPadOS.
+# Generate with:  cd BasiliskII/src/iOS && xcodegen
+name: PocketBasilisk
+options:
+  bundleIdPrefix: de.sealog
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: JS247U27UY
+    CODE_SIGN_STYLE: Automatic
+targets:
+  PocketBasilisk:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: "../adb.cpp"
+      - path: "../audio.cpp"
+      - path: "../bincue.cpp"
+      - path: "../cdrom.cpp"
+      - path: "../disk.cpp"
+      - path: "../emul_op.cpp"
+      - path: "../ether.cpp"
+      - path: "../extfs.cpp"
+      - path: "../macos_util.cpp"
+      - path: "../main.cpp"
+      - path: "../pict.c"
+      - path: "../prefs_items.cpp"
+      - path: "../prefs.cpp"
+      - path: "../rom_patches.cpp"
+      - path: "../rsrc_patches.cpp"
+      - path: "../scsi.cpp"
+      - path: "../serial.cpp"
+      - path: "../slot_rom.cpp"
+      - path: "../sony.cpp"
+      - path: "../timer.cpp"
+      - path: "../user_strings.cpp"
+      - path: "../video.cpp"
+      - path: "../xpram.cpp"
+      - path: "../CrossPlatform/vm_alloc.cpp"
+      - path: "../CrossPlatform/video_blit.cpp"
+      - path: "../SDL/audio_sdl.cpp"
+      - path: "../SDL/video_sdl2.cpp"
+      - path: "../SDL/prefs_sdl.cpp"
+      - path: "../SDL/xpram_sdl.cpp"
+      - path: "../Unix/main_unix.cpp"
+        compilerFlags: ["-Dmain=basilisk_main"]
+      - path: "../Unix/sys_unix.cpp"
+      - path: "../Unix/timer_unix.cpp"
+      - path: "../Unix/user_strings_unix.cpp"
+      - path: "../dummy/ether_dummy.cpp"
+      - path: "../Unix/serial_unix.cpp"
+      - path: "../Unix/rpc_unix.cpp"
+      - path: "../Unix/sshpty.c"
+      - path: "../Unix/strlcpy.c"
+      - path: "../Unix/disk_sparsebundle.cpp"
+      - path: "../Unix/tinyxml2.cpp"
+      - path: "../Unix/extfs_unix.cpp"
+      - path: "../dummy/clip_dummy.cpp"
+      - path: "../dummy/scsi_dummy.cpp"
+      - path: "../dummy/prefs_editor_dummy.cpp"
+      - path: "../uae_cpu_2021/basilisk_glue.cpp"
+      - path: "../uae_cpu_2021/newcpu.cpp"
+      - path: "../uae_cpu_2021/readcpu.cpp"
+      - path: "../uae_cpu_2021/fpu/fpu_ieee.cpp"
+      - path: "../uae_cpu_2021/fpu/exceptions.cpp"
+      - path: "../uae_cpu_2021/fpu/flags.cpp"
+      - path: "../uae_cpu_2021/fpu/mathlib.cpp"
+      - path: "../uae_cpu_2021/fpu/rounding.cpp"
+      - path: "../iOS/gen/gencpu_output_2021/cpuemu.cpp"
+        optional: true
+      - path: "../iOS/gen/gencpu_output_2021/cpufunctbl.cpp"
+        optional: true
+      - path: "../iOS/gen/gencpu_output_2021/cpustbl.cpp"
+        optional: true
+      - path: "../iOS/gen/gencpu_output_2021/defs68k.c"
+        optional: true
+      - path: "../iOS/main_ios.mm"
+      - path: "../iOS/pb_stubs.mm"
+      - path: "../iOS/pb_sigsegv.cpp"
+      - path: Info.plist
+        buildPhase: none
+    preBuildScripts:
+      - name: Generate 68k CPU emulation (gencpu)
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/gen/gencpu_output_2021/cpuemu.cpp
+          - $(SRCROOT)/gen/gencpu_output_2021/cpufunctbl.cpp
+          - $(SRCROOT)/gen/gencpu_output_2021/cpustbl.cpp
+          - $(SRCROOT)/gen/gencpu_output_2021/defs68k.c
+        script: |
+          # Host tools: build them for macOS, not for the iOS SDK of this target.
+          if [ ! -f "$SRCROOT/gen/gencpu_output_2021/cpuemu.cpp" ]; then
+            cd "$SRCROOT/../MacOSX"
+            env -i PATH=/usr/bin:/bin HOME="$HOME" make -f Makefile.gencpu_2021 PROJECT_DIR="$PWD" BUILT_PRODUCTS_DIR="$SRCROOT/gen"
+          fi
+    dependencies:
+      - framework: ../../../SheepShaver/src/MacOSX/SDL2.xcframework
+        embed: true
+      - sdk: libresolv.tbd
+      - sdk: AudioToolbox.framework
+      - sdk: AVFoundation.framework
+      - sdk: UIKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.sealog.pocketbasilisk
+        PRODUCT_NAME: PocketBasilisk
+        INFOPLIST_FILE: Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++17
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_C_LANGUAGE_STANDARD: gnu99
+        OTHER_CFLAGS: ["-fwrapv", "-w"]
+        GCC_OPTIMIZATION_LEVEL: "2"
+        ENABLE_BITCODE: NO
+        GCC_PREPROCESSOR_DEFINITIONS: ["USE_XCODE=1", "HAVE_CONFIG_H", "_REENTRANT", "SDL_MAIN_HANDLED", "exp10=__exp10", "POCKETBASILISK_PLAIN_SDL"]
+        USE_HEADERMAP: NO
+        HEADER_SEARCH_PATHS:
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/SDL2.xcframework/ios-arm64/SDL2.framework/Headers\""
+          - "\"$(SRCROOT)\""
+          - "\"$(SRCROOT)/gen/gencpu_output_2021\""
+          - "\"$(SRCROOT)/../CrossPlatform\""
+          - "\"$(SRCROOT)/../include\""
+          - "\"$(SRCROOT)/../uae_cpu_2021\""
+          - "\"$(SRCROOT)/../Unix\""
+          - "\"$(SRCROOT)/../SDL\""
+          - "\"$(SRCROOT)/../slirp\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/gfxaccel/include\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Models and Persistence/Miscellaneous\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Models and Persistence/Network\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Overlay\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Overlay/ADB\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/General/Disk Handling\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/General/Rom Handling\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/Graphics/Resolutions/Monitor Resolution Handling\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Preferences/Preferences Handling\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Services/Bonjour\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Services/Clipboard Sharing\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Services/Performance counter\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Utils/Fatal Error Alert\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Utils/Memory dump\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Utils/Mouse Haptic Feedback\""
+          - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Utils/Right click\""

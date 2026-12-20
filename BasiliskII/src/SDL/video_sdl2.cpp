@@ -41,6 +41,14 @@
 
 #include "sysdeps.h"
 
+// PocketShaver's iOS video path (Metal compositor, overlay hooks). A plain-SDL
+// build (PocketBasilisk proof of concept) turns it off and uses the SDL renderer.
+#if defined(POCKETBASILISK_PLAIN_SDL)
+#define PS_IOS_VIDEO 0
+#else
+#define PS_IOS_VIDEO TARGET_OS_IPHONE
+#endif
+
 #include "my_sdl.h"
 #if SDL_VERSION_ATLEAST(2, 0, 0) && !SDL_VERSION_ATLEAST(3, 0, 0)
 #include <errno.h>
@@ -529,7 +537,7 @@ static bool has_mode(int type, int width, int height, int depth)
 // Add mode to list of supported modes
 static void add_mode(int type, int width, int height, int resolution_id, int bytes_per_row, int depth)
 {
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	// Filter out unsupported modes
 	if (!has_mode(type, width, height, depth))
 		return;
@@ -748,7 +756,7 @@ static void delete_sdl_video_window()
 static void shutdown_sdl_video()
 {
 	delete_sdl_video_surfaces();
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// Reverse-order teardown: gfxaccel_resources subscribed second, so it
 	// shuts down first, letting any in-flight DMC dispatch to its detach
 	// handler finish before the compositor drops its drawable refs.
@@ -787,7 +795,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
 		window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 		window_width = desktop_mode.w;
 		window_height = desktop_mode.h;
-#elif TARGET_OS_IPHONE
+#elif PS_IOS_VIDEO
 		window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #else
 		window_flags |= SDL_WINDOW_FULLSCREEN;
@@ -806,7 +814,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
 		}
 	}
 	
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, PrefsFindBool("scale_nearest") ? "nearest" : "linear");
 #endif
 	
@@ -833,7 +841,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
 	// gain using its Catalyst window rect, which can be transposed or stale, and
 	// that clips the host cursor to a narrow sub-rect. Relative mode uses
 	// SDL_SetRelativeMouseMode separately.
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	if (flags & SDL_WINDOW_FULLSCREEN) SDL_SetWindowGrab(sdl_window, SDL_TRUE);
 #endif
 
@@ -845,7 +853,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
 		did_add_event_watch = true;
 	}
 
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	if (!sdl_renderer) {
 		const char *render_driver = PrefsFindString("sdlrender");
 		if (render_driver) {
@@ -885,7 +893,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
         sdl_update_video_mutex = SDL_CreateMutex();
     }
 
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	SDL_assert(sdl_texture == NULL);
 #ifdef ENABLE_VOSF
 	sdl_texture = SDL_CreateTexture(sdl_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
@@ -938,7 +946,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
     }
 
     if (!host_surface) {
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
     	// iOS has no SDL texture (the Metal compositor presents). Alias
     	// host_surface to guest_surface for downstream format queries.
     	host_surface = guest_surface;
@@ -967,7 +975,7 @@ static SDL_Surface *init_sdl_video(int width, int height, int depth, Uint32 flag
 #endif
     }
 
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	if (SDL_RenderSetLogicalSize(sdl_renderer, width, height) != 0) {
 		printf("ERROR: Unable to set SDL rendeer's logical size (to %dx%d): %s\n",
 			   width, height, SDL_GetError());
@@ -1071,7 +1079,7 @@ void update_sdl_video(SDL_Surface *s, int numrects, SDL_Rect *rects)
     for (int i = 0; i < numrects; ++i) {
         SDL_UnionRect(&sdl_update_video_rect, &rects[i], &sdl_update_video_rect);
     }
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	// On iOS the VBL source (vbl_source.mm) reports FPS. This path is already
 	// compiled out there, but gate it too so the two can never double-count.
 	objc_reportFrameRender();
@@ -1159,7 +1167,7 @@ void driver_base::init()
 	if (!use_vosf) {
 		// Allocate memory for frame buffer
 		the_buffer_size = (aligned_height + 2) * pitch;
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 		// iOS: the compositor reads the_buffer directly; no shadow copy needed.
 		the_buffer_copy = NULL;
 #else
@@ -1175,7 +1183,7 @@ void driver_base::init()
 	// Set frame buffer base
 	set_mac_frame_buffer(monitor, VIDEO_MODE_DEPTH, true);
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	{
 		int fb_width = VIDEO_MODE_X;
 		int fb_height = VIDEO_MODE_Y;
@@ -1227,7 +1235,7 @@ void driver_base::init()
 	sdl_palette = SDL_AllocPalette(256);
 	sdl_palette->colors[1] = (SDL_Color){ .r = 0, .g = 0, .b = 0, .a = 255 };
 	SDL_SetSurfacePalette(s, sdl_palette);
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// Initial B/W palette so indexed modes are correct from the first frame.
 	{
 		uint8_t bw_pal[6] = {255,255,255, 0,0,0};
@@ -1237,7 +1245,7 @@ void driver_base::init()
 	}
 #endif
 
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	if (PrefsFindBool("init_grab") && !PrefsFindBool("hardcursor")) grab_mouse();
 #endif
 }
@@ -1535,7 +1543,7 @@ bool SDL_monitor_desc::video_open(void)
 	return true;
 }
 
-#if defined(SHEEPSHAVER) && TARGET_OS_IPHONE
+#if defined(SHEEPSHAVER) && PS_IOS_VIDEO
 // Build a DMCModeDesc from a VModes[] index (for dmc_create and mode switches).
 static void DMCModeDescFromVModesIndex(int idx, DMCModeDesc *out)
 {
@@ -1595,7 +1603,7 @@ bool VideoInit(bool classic)
 	mouse_wheel_lines = PrefsFindInt32("mousewheellines");
 	mouse_wheel_reverse = mouse_wheel_lines < 0;
 	if (mouse_wheel_reverse) mouse_wheel_lines = -mouse_wheel_lines;
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	bool touch_input = !objc_getIPadMousePassthroughOn();
 	ADBSetTouchInput(touch_input);
 	if (objc_getShouldBootInRelativeMouseMode()) {
@@ -1611,7 +1619,7 @@ bool VideoInit(bool classic)
 		mode_str = "win/512/342";
 	else
 		mode_str = PrefsFindString("screen");
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	if (!mode_str) {
 		mode_str = "win/1024/768";
 	}
@@ -1638,7 +1646,7 @@ bool VideoInit(bool classic)
 		default_width = sdl_display_width();
 	if (default_height <= 0)
 		default_height = sdl_display_height();
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	// Desktop only: clamp an over-large requested mode to the display. On
 	// iOS/Catalyst the mode is already in VModes[], and SDL reports the panel
 	// in portrait, so clamping would break the exact VMode match and boot
@@ -1721,7 +1729,7 @@ bool VideoInit(bool classic)
 			}
 		}
 	} else if (display_type == DISPLAY_SCREEN) {
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 		std::vector<MonitorResolution> ios_resolutions = objc_getAllMonitorResolutions();
 		for(const MonitorResolution& resolution : ios_resolutions) {
 			/* Only 8/16/32 bpp, like real PCI drivers. DisplayLib mis-builds
@@ -1794,13 +1802,17 @@ bool VideoInit(bool classic)
 	}
 #endif
 
+#ifdef SHEEPSHAVER
 	objc_reportVideoSize(VideoModes[cur_mode].viXsize, VideoModes[cur_mode].viYsize, VideoModes[cur_mode].viAppleMode);
+#else
+	objc_reportVideoSize(default_width, default_height, default_id);
+#endif
 
 	int color_depth = get_customized_color_depth(default_depth);
 
 	D(bug("Return get_customized_color_depth %d\n", color_depth));
 
-#if TARGET_OS_IPHONE && defined(SHEEPSHAVER)
+#if PS_IOS_VIDEO && defined(SHEEPSHAVER)
 	// The controller must exist before the first compositor init, which
 	// subscribes to it (video_open → driver_base::init → MetalCompositorInit).
 	{
@@ -1889,7 +1901,7 @@ void VideoQuitFullScreen(void)
 }
 
 static void ApplyGammaRamp() {
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 	if (sdl_window) {
 		int result;
 		if (!init_gamma_valid) {
@@ -1934,7 +1946,7 @@ static void do_toggle_fullscreen(void)
 		} else {
 			display_type = DISPLAY_SCREEN;
 			SDL_SetWindowFullscreen(sdl_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 			// No pointer confinement on iOS/Catalyst (see the init path).
 			SDL_SetWindowGrab(sdl_window, SDL_TRUE);
 #endif
@@ -2001,7 +2013,7 @@ void VideoVBL(void)
 	if (toggle_fullscreen)
 		do_toggle_fullscreen();
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// Flush any pending batched NQD Metal dispatches before presenting,
 	// so all 2D drawing is visible in the framebuffer texture.
 	if (nqd_metal_available)
@@ -2019,7 +2031,7 @@ void VideoVBL(void)
 	// Execute video VBL
 	if (private_data != NULL && private_data->interruptsEnabled)
 		VSLDoInterruptService(private_data->vslServiceID);
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// DrawSprocket VBLProcs latched by the display link run here, in the
 	// guest's own VBL interrupt, never from the runloop pump.
 	DSpDeliverPendingVBLProcs();
@@ -2038,7 +2050,7 @@ void VideoInterrupt(void)
 	if (toggle_fullscreen)
 		do_toggle_fullscreen();
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// Flush any pending batched NQD Metal dispatches before presenting,
 	// so all 2D drawing is visible in the framebuffer texture.
 	if (nqd_metal_available)
@@ -2132,7 +2144,7 @@ void SDL_monitor_desc::set_palette(uint8 *pal, int num_in)
 	// Tell redraw thread to change palette
 	sdl_palette_changed = true;
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// Update the GPU palette buffer for the Metal compositor
 	MetalCompositorUpdatePalette(pal, num_in);
 	// Bump DMC palette_gen so listeners see the CLUT change next frame.
@@ -2219,7 +2231,7 @@ int16 video_mode_change(VidLocals *csSave, uint32 ParamPtr)
 			thread_stop_req = true;
 			while (!thread_stop_ack) ;
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 			// Route the switch through the display-mode controller. DMC does
 			// not write cur_mode, so it is set explicitly below.
 			{
@@ -2297,12 +2309,16 @@ void SDL_monitor_desc::switch_to_current_mode(void)
 	video_open();
 	UNLOCK_EVENTS;
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	const VIDEO_MODE &mode = get_current_mode();
 	objc_reportVideoSize(VIDEO_MODE_X, VIDEO_MODE_Y, VIDEO_MODE_DEPTH);
 	objc_initOverlayViewController();
 	
+#ifdef SHEEPSHAVER
 	if (VIDEO_MODE_DEPTH == APPLE_32_BIT) {
+#else
+	if (VIDEO_MODE_DEPTH == VDEPTH_32BIT) {
+#endif
 		// 32-bit color -> likely switching back to Finder
 		suggest_mouse_grab = false;
 		if (objc_getRelateiveMouseModeSettingIsAutomatic()) {
@@ -2582,7 +2598,7 @@ static void force_complete_window_refresh()
 			UNLOCK_VOSF;
 		}
 #endif
-#if !TARGET_OS_IPHONE
+#if !PS_IOS_VIDEO
 		// Ensure each byte of the_buffer_copy differs from the_buffer to force a full update.
 		const VIDEO_MODE &mode = VideoMonitors[0]->get_current_mode();
 		const int len = VIDEO_MODE_ROW_BYTES * VIDEO_MODE_Y;
@@ -2599,7 +2615,7 @@ static void force_complete_window_refresh()
 // Feed one SDL mouse event to the guest ADB state. Called from the redraw
 // thread's queue drain (handle_events) and, on iOS/Catalyst when input is a
 // real pointer, straight from the event watch as the event is generated.
-#if TARGET_OS_IPHONE && !TARGET_OS_MACCATALYST
+#if PS_IOS_VIDEO && !TARGET_OS_MACCATALYST
 // iOS letterbox map from SDL window space (equal to UIWindow-base points on
 // iOS) to guest pixels, aspect-fit and optionally clamped. Shared by SDL
 // motion and VideoMapWindowPointToGuestAndMove so both land on the same pixel.
@@ -2703,7 +2719,7 @@ static void handle_mouse_event(SDL_Event &event)
 			// (VideoMapWindowPointToGuestAndMove), since SDL's transposed window
 			// clamps event.motion.x. Buttons and wheel still use SDL.
 			(void)event;
-#elif TARGET_OS_IPHONE
+#elif PS_IOS_VIDEO
 			// In hover (two-finger steering) mode the app forwards only the
 			// steering finger. SDL synthesizes motion from every finger, which
 			// would jump the cursor to the click finger, so ignore it then.
@@ -2762,7 +2778,7 @@ extern "C" void VideoMapWindowPointToGuestAndMove(double winX, double winY)
 	if (fx >= (int)drv->VIDEO_MODE_X) fx = (int)drv->VIDEO_MODE_X - 1;
 	if (fy >= (int)drv->VIDEO_MODE_Y) fy = (int)drv->VIDEO_MODE_Y - 1;
 	ADBMouseMoved(fx, fy);
-#elif TARGET_OS_IPHONE
+#elif PS_IOS_VIDEO
 	// iOS: act only while hover steering owns the cursor; otherwise SDL motion
 	// drives it. Same letterbox as SDL motion, unclamped because ADBMouseMoved
 	// clamps after applying the hover offset.
@@ -2791,7 +2807,7 @@ enum {
 static int SDLCALL on_sdl_event_generated(void *userdata, SDL_Event * event)
 {
 	switch (event->type) {
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 		case SDL_MOUSEBUTTONDOWN:
 		case SDL_MOUSEBUTTONUP:
 		case SDL_MOUSEMOTION:
@@ -2813,7 +2829,7 @@ static int SDLCALL on_sdl_event_generated(void *userdata, SDL_Event * event)
 		case SDL_KEYUP: {
 			SDL_Keysym const & ks = event->key.keysym;
 			switch (ks.sym) {
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 				case SDLK_F5: {
 					if (opt_down) {
 						cpp_toggle_relative_mouse_on_main();
@@ -2898,7 +2914,7 @@ static void handle_events(void)
 			case SDL_MOUSEBUTTONUP:
 			case SDL_MOUSEMOTION:
 			case SDL_MOUSEWHEEL:
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 				// With a real pointer, live events never reach the queue (see
 				// on_sdl_event_generated). Anything queued predates the driver
 				// and would replay as a click at (0,0), opening the Apple menu.
@@ -3301,7 +3317,7 @@ static void video_refresh_window_static(void)
 	// Ungrab mouse if requested
 	possibly_ungrab_mouse();
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	// iOS: the compositor reads the buffer directly every VBL, so skip the
 	// SDL path's memcmp dirty detection.
 #else
@@ -3325,7 +3341,7 @@ static void video_refresh_window_static(void)
 
 static void VideoRefreshInit(void)
 {
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 	setup_frame_rate();
 #endif
 
@@ -3373,7 +3389,7 @@ void VideoRefresh(void)
 	do_video_refresh();
 }
 
-#if TARGET_OS_IPHONE
+#if PS_IOS_VIDEO
 int VIDEO_REFRESH_HZ;
 int VIDEO_REFRESH_DELAY;
 

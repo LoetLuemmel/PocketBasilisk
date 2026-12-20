@@ -1,0 +1,118 @@
+/*
+ *  main_ios.mm - PocketBasilisk proof of concept: iOS entry point for Basilisk II
+ *
+ *  SDL's UIKit delegate owns the run loop; it calls pb_sdl_main once the app has
+ *  finished launching, which hands over to Basilisk II's Unix main() (compiled
+ *  as basilisk_main).
+ *
+ *  Everything lives in the app's Documents folder, which the Files app shows:
+ *    basilisk_prefs.txt   prefs (created on first launch, edit freely)
+ *    *.ROM / *.rom        68k ROM image (first one found)
+ *    *.dsk *.img *.hfv *.dmg *.iso   disk images (all found are mounted)
+ *    Share/               shared folder (extfs)
+ */
+
+#import <UIKit/UIKit.h>
+#include <SDL.h>
+#include <SDL_main.h>
+#include <string>
+#include <vector>
+#include <unistd.h>
+
+int basilisk_main(int argc, char **argv);   // Unix/main_unix.cpp
+
+static NSString *documents_dir(void)
+{
+	return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+}
+
+static void write_default_prefs(NSString *docs, NSString *prefsPath)
+{
+	NSFileManager *fm = NSFileManager.defaultManager;
+	NSArray<NSString *> *files = [[fm contentsOfDirectoryAtPath:docs error:nil] sortedArrayUsingSelector:@selector(compare:)];
+	NSMutableString *p = [NSMutableString string];
+	[p appendString:@"# PocketBasilisk proof of concept - Basilisk II prefs\n"];
+	NSString *rom = nil;
+	for (NSString *f in files) {
+		NSString *ext = f.pathExtension.lowercaseString;
+		if (!rom && ([ext isEqualToString:@"rom"] || [f.lowercaseString containsString:@"rom"]) &&
+		    ![ext isEqualToString:@"txt"])
+			rom = f;
+	}
+	[p appendFormat:@"rom %@\n", (rom ?: @"Mac.ROM")];
+	for (NSString *f in files) {
+		NSString *ext = f.pathExtension.lowercaseString;
+		if ([@[@"dsk", @"img", @"hfv", @"dmg", @"hda", @"image"] containsObject:ext])
+			[p appendFormat:@"disk %@\n", f];
+		else if ([ext isEqualToString:@"iso"] || [ext isEqualToString:@"toast"])
+			[p appendFormat:@"cdrom %@\n", f];
+	}
+	NSString *share = [docs stringByAppendingPathComponent:@"Share"];
+	[fm createDirectoryAtPath:share withIntermediateDirectories:YES attributes:nil error:nil];
+	[p appendFormat:@"extfs %@\n", share];   // absolute; repaired after reinstalls
+	[p appendString:
+		@"screen dga/1024/768\n"   // fullscreen: SDL hides the iOS status bar only then
+
+		 "ramsize 67108864\n"
+		 "modelid 5\n"
+		 "cpu 4\n"
+		 "fpu true\n"
+		 "jit false\n"
+		 "frameskip 1\n"
+		 "nosound false\n"
+		 "nocdrom false\n"
+		 "nogui true\n"
+		 "keycodes false\n"
+		 "bootdrive 0\n"
+		 "bootdriver 0\n"
+		 "idlewait true\n"];
+	[p writeToFile:prefsPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+// Paths in the prefs are relative to Documents (the working directory). Older or
+// hand-written prefs may hold absolute paths into the app container, whose UUID
+// changes with every reinstall: point those at the current Documents folder.
+static void repair_container_paths(NSString *docs, NSString *prefsPath)
+{
+	NSString *text = [NSString stringWithContentsOfFile:prefsPath encoding:NSUTF8StringEncoding error:nil];
+	if (!text) return;
+	NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:
+		@"/(private/)?var/mobile/Containers/Data/Application/[0-9A-F-]+/Documents" options:0 error:nil];
+	NSString *fixed = [re stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length)
+	                                          withTemplate:[NSRegularExpression escapedTemplateForString:docs]];
+	if (![fixed isEqualToString:text])
+		[fixed writeToFile:prefsPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+static int pb_sdl_main(int argc, char *argv[])
+{
+	NSString *docs = documents_dir();
+	NSString *prefsPath = [docs stringByAppendingPathComponent:@"basilisk_prefs.txt"];
+	if (![NSFileManager.defaultManager fileExistsAtPath:prefsPath])
+		write_default_prefs(docs, prefsPath);
+	else
+		repair_container_paths(docs, prefsPath);
+
+	// Optional log file, so a launch without Xcode still leaves diagnostics
+	NSString *logPath = [docs stringByAppendingPathComponent:@"basilisk_log.txt"];
+	if (freopen(logPath.fileSystemRepresentation, "w", stderr)) setvbuf(stderr, NULL, _IONBF, 0);
+	if (freopen(logPath.fileSystemRepresentation, "a", stdout)) setvbuf(stdout, NULL, _IOLBF, 0);
+
+	setenv("HOME", docs.fileSystemRepresentation, 1);   // xpram and keycodes look here
+	chdir(docs.fileSystemRepresentation);
+
+	static std::string cfg;
+	cfg = prefsPath.fileSystemRepresentation;
+	std::vector<char *> args;
+	args.push_back((char *)"BasiliskII");
+	args.push_back((char *)"--config");
+	args.push_back((char *)cfg.c_str());
+	args.push_back(NULL);
+	fprintf(stderr, "PocketBasilisk: prefs %s\n", cfg.c_str());
+	return basilisk_main((int)args.size() - 1, args.data());
+}
+
+int main(int argc, char *argv[])
+{
+	return SDL_UIKitRunApp(argc, argv, pb_sdl_main);
+}
