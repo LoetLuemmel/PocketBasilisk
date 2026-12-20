@@ -832,7 +832,9 @@
 #define FPU_IEEE
 #define WINUAE_ARANYM
 #else
-#define FPU_IEEE
+/* arm64 has no 80-bit long double: FPU_IEEE would keep the 68881 registers
+   in host doubles. MPFR gives the full 64-bit mantissa (as the macOS build). */
+#define FPU_MPFR
 #endif
 #else
 #define FPU_IEEE

@@ -99,7 +99,7 @@ targets:
       - path: "../uae_cpu_2021/basilisk_glue.cpp"
       - path: "../uae_cpu_2021/newcpu.cpp"
       - path: "../uae_cpu_2021/readcpu.cpp"
-      - path: "../uae_cpu_2021/fpu/fpu_ieee.cpp"
+      - path: "../uae_cpu_2021/fpu/fpu_mpfr.cpp"
       - path: "../uae_cpu_2021/fpu/exceptions.cpp"
       - path: "../uae_cpu_2021/fpu/flags.cpp"
       - path: "../uae_cpu_2021/fpu/mathlib.cpp"
@@ -311,7 +311,10 @@ targets:
         ENABLE_BITCODE: NO
         GCC_PREPROCESSOR_DEFINITIONS: ["USE_XCODE=1", "HAVE_CONFIG_H", "_REENTRANT", "SDL_MAIN_HANDLED", "exp10=__exp10", "POCKETBASILISK_PLAIN_SDL"]
         USE_HEADERMAP: NO
+        LIBRARY_SEARCH_PATHS: ["$(inherited)", "\"$(SRCROOT)/ThirdParty/mpfr/lib\""]
+        OTHER_LDFLAGS: ["$(inherited)", "-lmpfr", "-lgmp"]
         HEADER_SEARCH_PATHS:
+          - "\"$(SRCROOT)/ThirdParty/mpfr/include\""
           - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/Launcher\""
           - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX\""
           - "\"$(SRCROOT)/../../../SheepShaver/src/MacOSX/impluse-hfs\""
