@@ -441,7 +441,7 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
 
 		// PocketBasilisk: RAM, CPU, CD-ROM speed and ROM live in basilisk_prefs.txt or are
-		// PowerPC-only; it has no startup settings screen and no frame counter.
+		// PowerPC-only; no frame counter, no landscape-boot option.
 		let isBasilisk = AppVariant.isPocketBasilisk
 
 		if !isBasilisk {
@@ -514,11 +514,9 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 				.uiOptionsGamepadScrollInverted
 			])
 		}
-		if !isBasilisk {
-			snapshot.appendItems([.uiOptionsShowPreferencesAtLaunch])
-			if model.skipPreferencesScreenAtLaunch {
-				snapshot.appendItems([.uiOptionsShowPreferencesAtLaunchOffInfo])
-			}
+		snapshot.appendItems([.uiOptionsShowPreferencesAtLaunch])
+		if model.skipPreferencesScreenAtLaunch {
+			snapshot.appendItems([.uiOptionsShowPreferencesAtLaunchOffInfo])
 		}
 
 		if model.supportsHaptics {

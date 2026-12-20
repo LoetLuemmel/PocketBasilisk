@@ -416,6 +416,10 @@ public class PreferencesViewController: UIViewController {
 			} else {
 				bootBlock()
 			}
+		} catch PreferencesError.romFileMissing where AppVariant.isPocketBasilisk {
+			present(UIAlertController.withMessage("Choose a 68k Mac ROM first: General > Emulated Mac > ROM (or import one there)."), animated: true)
+		} catch PreferencesError.noMountedDiskFiles where AppVariant.isPocketBasilisk {
+			present(UIAlertController.withMessage("Turn on at least one disk under General > Disks."), animated: true)
 		} catch PreferencesError.romFileMissing {
 			if tabSegmentedControl.selectedSegmentIndex != Tab.general.rawValue {
 				tabSegmentedControl.selectedSegmentIndex = Tab.general.rawValue

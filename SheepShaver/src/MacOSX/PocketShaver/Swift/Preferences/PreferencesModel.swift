@@ -76,6 +76,19 @@ class PreferencesModel {
 
 	@MainActor
 	func validate() throws {
+#if POCKETBASILISK
+		// Basilisk II's "rom" entry (relative to Documents, or a full path) and its disk list
+		let documents = FileManager.documentUrl.path
+		guard let rom = objc_findString("rom"),
+			  FileManager.default.fileExists(atPath: rom.hasPrefix("/") ? rom : (documents as NSString).appendingPathComponent(rom)) else {
+			throw PreferencesError.romFileMissing
+		}
+		PocketBasiliskPrefs.syncDisksFromPrefs()
+		guard DiskManager.shared.diskArray.contains(where: { $0.isEnabled }) else {
+			throw PreferencesError.noMountedDiskFiles
+		}
+		return
+#endif
 		let romUrl = RomManager.shared.romUrl
 		let hasRomFile = FileManager.default.fileExists(atPath: romUrl.path)
 		guard hasRomFile else {

@@ -448,7 +448,8 @@ static void gui_activate (GtkApplication *app)
 #endif
 
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-void pb_init_overlay_when_audio_ready(void);	// iOS/main_ios.mm: PocketShaver's overlay, once the audio session is up
+void pb_init_overlay_when_audio_ready(void);
+void objc_displayPreferencesStartup(void);	// PocketShaver's PreferencesViewControllerObjC.mm	// iOS/main_ios.mm: PocketShaver's overlay, once the audio session is up
 #endif
 
 int main(int argc, char **argv)
@@ -589,6 +590,13 @@ int main(int argc, char **argv)
 			usage(argv[0]);
 		}
 	}
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	// PocketBasilisk: PocketShaver's settings screen before booting (unless Advanced >
+	// "Show preferences at launch" is off and a ROM and a disk are set). It edits the prefs
+	// just loaded, before ROM, RAM and screen are set up from them.
+	objc_displayPreferencesStartup();
+#endif
 
 #ifndef USE_SDL_VIDEO
 	// Open display
