@@ -18,9 +18,63 @@
 #include <string>
 #include <vector>
 #include <unistd.h>
+#import <AVFoundation/AVFoundation.h>
+#include <atomic>
 #import "PocketShaver-Swift-ObjCHeader.h"
 
 int basilisk_main(int argc, char **argv);   // Unix/main_unix.cpp
+extern "C" void objc_initOverlayViewController(void);   // PocketShaver's OverlayViewControllerObjC.mm
+
+
+/*
+ *  Audio session, off the main thread
+ *
+ *  The first [AVAudioSession sharedInstance] is an XPC call to audiomxd. When that
+ *  daemon hangs it never returns, and the 68k CPU runs on the main thread here: a
+ *  boot that waits for it hangs, and iOS kills the app. So the session is set up on
+ *  a background thread. Two things wait for it, not the boot:
+ *   - the host sound device (SDL/audio_sdl.cpp asks pb_audio_session_ready()),
+ *   - PocketShaver's touch overlay, which reads the session's output volume on the
+ *     main thread as it is created.
+ *  If audiomxd never answers, the Mac still runs, silent and without the overlay.
+ */
+
+static std::atomic<bool> audio_session_ready(false);
+static std::atomic<bool> overlay_requested(false);
+static std::atomic<bool> overlay_injected(false);
+
+bool pb_audio_session_ready(void)
+{
+	return audio_session_ready.load();
+}
+
+static void inject_overlay_if_due(void)
+{
+	if (audio_session_ready.load() && overlay_requested.load() && !overlay_injected.exchange(true))
+		dispatch_async(dispatch_get_main_queue(), ^{ objc_initOverlayViewController(); });
+}
+
+// Basilisk's main_unix.cpp, after InitAll()
+void pb_init_overlay_when_audio_ready(void)
+{
+	overlay_requested = true;
+	inject_overlay_if_due();
+}
+
+static void start_audio_session(void)
+{
+	CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		(void)[AVAudioSession sharedInstance];
+		fprintf(stderr, "PocketBasilisk: audio session ready after %.0f ms\n", (CFAbsoluteTimeGetCurrent() - start) * 1000);
+		audio_session_ready = true;
+		inject_overlay_if_due();
+	});
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+		if (!audio_session_ready.load())
+			fprintf(stderr, "PocketBasilisk: audio session (audiomxd) not answering after 5 s: no sound and no touch overlay until it does\n");
+	});
+}
 
 static NSString *documents_dir(void)
 {
@@ -60,7 +114,7 @@ static void write_default_prefs(NSString *docs, NSString *prefsPath)
 		 "fpu true\n"
 		 "jit false\n"
 		 "frameskip 1\n"
-		 "nosound true\n"   // off until audio shuts down cleanly (an exit with SDL audio running hung audiomxd)
+		 "nosound false\n"
 
 		 "nocdrom false\n"
 		 "nogui true\n"
@@ -113,6 +167,7 @@ static int pb_sdl_main(int argc, char *argv[])
 	args.push_back(NULL);
 	fprintf(stderr, "PocketBasilisk: prefs %s\n", cfg.c_str());
 	[PocketBasiliskBoot prepareSettings];	// PocketShaver settings: Ethernet address, touch input
+	start_audio_session();
 	return basilisk_main((int)args.size() - 1, args.data());
 }
 

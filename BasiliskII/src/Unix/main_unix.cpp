@@ -448,7 +448,7 @@ static void gui_activate (GtkApplication *app)
 #endif
 
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-extern "C" void objc_initOverlayViewController(void);	// PocketShaver's OverlayViewControllerObjC.mm
+void pb_init_overlay_when_audio_ready(void);	// iOS/main_ios.mm: PocketShaver's overlay, once the audio session is up
 #endif
 
 int main(int argc, char **argv)
@@ -828,7 +828,7 @@ int main(int argc, char **argv)
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 	// PocketShaver's touch overlay (keyboard, Pencil, gestures) over the SDL view,
 	// as SheepShaver's main_unix.cpp does after InitAll()
-	objc_initOverlayViewController();
+	pb_init_overlay_when_audio_ready();
 #endif
 
 	D(bug("Mac RAM starts at %p (%08x)\n", RAMBaseHost, RAMBaseMac));

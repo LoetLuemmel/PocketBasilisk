@@ -35,6 +35,23 @@
 #define DEBUG 0
 #include "debug.h"
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
+// PocketBasilisk (Basilisk II on iOS) runs the 68k CPU on the main thread, and
+// SDL_OpenAudio() makes XPC calls to iOS's audio daemon (audiomxd). When that
+// daemon hangs, the call never returns: the boot hangs and iOS kills the app
+// (2026-12-20, the iPad then rebooted). So there the guest starts on the silent
+// sink, and the sink's own thread opens the host device, once the audio session
+// has answered on a background thread (pb_audio_session_ready(), iOS/main_ios.mm).
+#if defined(__APPLE__) && TARGET_OS_IPHONE && !defined(SHEEPSHAVER)
+#define DEFERRED_HOST_OPEN 1
+extern bool pb_audio_session_ready(void);
+#else
+#define DEFERRED_HOST_OPEN 0
+#endif
+
 #if defined(BINCUE)
 #include "bincue.h"
 #endif
@@ -65,6 +82,11 @@ static bool mute_in_silent_mode = false;			// User setting "Mute in silent mode"
 static bool host_device_open = false;				// SDL device open (vs. silent sink running)
 static SDL_Thread *silent_sink_thread = NULL;
 static SDL_atomic_t silent_sink_quit;
+#if DEFERRED_HOST_OPEN
+static SDL_atomic_t host_open_pending;				// silent sink thread: switch to the host device
+static int host_freq, host_channels, host_samples;	// ... with this format
+static SDL_AudioFormat host_format;
+#endif
 static int audio_block_bytes = 0;
 
 // Prototypes
@@ -149,6 +171,16 @@ static int silent_sink_func(void *arg)
 
 	Uint64 next = SDL_GetPerformanceCounter();
 	while (!SDL_AtomicGet(&silent_sink_quit)) {
+#if DEFERRED_HOST_OPEN
+		// Between two blocks, hand over to the host device once the session is up
+		if (SDL_AtomicGet(&host_open_pending) && pb_audio_session_ready()) {
+			SDL_AtomicSet(&host_open_pending, 0);
+			if (open_host_device(host_freq, host_format, host_channels, host_samples)) {
+				host_device_open = true;	// read by close_backend() after SDL_WaitThread()
+				break;
+			}
+		}
+#endif
 		// Same handshake with the guest as the real device callback
 		stream_func(NULL, scratch, audio_block_bytes);
 
@@ -175,6 +207,12 @@ static bool start_silent_sink(void)
 		fprintf(stderr, "WARNING: Cannot start silent audio sink: %s\n", SDL_GetError());
 		return false;
 	}
+#if DEFERRED_HOST_OPEN
+	if (SDL_AtomicGet(&host_open_pending)) {
+		printf("Using silent audio output until the host device is open\n");
+		return true;
+	}
+#endif
 	printf("Using silent audio output (host output disabled)\n");
 	return true;
 }
@@ -213,11 +251,16 @@ static bool open_backend(void)
 
 	host_device_open = false;
 	if (host_output_wanted) {
+#if DEFERRED_HOST_OPEN
+		host_freq = freq; host_format = format; host_channels = channels; host_samples = samples;
+		SDL_AtomicSet(&host_open_pending, 1);	// the silent sink below switches over
+#else
 		if (open_host_device(freq, format, channels, samples)) {
 			host_device_open = true;
 			return true;
 		}
 		WarningAlert(GetString(STR_NO_AUDIO_WARN));
+#endif
 	}
 
 	// Keep the guest's sound hardware working even without host output
@@ -237,11 +280,15 @@ static void close_backend(void)
 #if defined(BINCUE)
 	CloseAudio_bincue();
 #endif
+#if DEFERRED_HOST_OPEN
+	SDL_AtomicSet(&host_open_pending, 0);
+#endif
+	// Sink first: its thread may just have opened the host device
+	stop_silent_sink();
 	if (host_device_open) {
 		SDL_CloseAudio();
 		host_device_open = false;
 	}
-	stop_silent_sink();
 	free(audio_mix_buf);
 	audio_mix_buf = NULL;
 }
