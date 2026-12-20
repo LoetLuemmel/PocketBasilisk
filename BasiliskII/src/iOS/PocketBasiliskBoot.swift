@@ -24,6 +24,13 @@ class PocketBasiliskBoot: NSObject {
 		NetworkSettings.initIfNeeded()
 		objc_update_sdl_ipad_mouse_setting(MiscellaneousSettings.current.iPadMousePassthrough)
 
+		// The on-screen keyboard leaves the screen where it is (PocketShaver's "Keyboard auto
+		// offset: Top"); its default "Middle" scrolled the Mac's screen up, away from text at
+		// the top. A three-finger drag still moves the screen by hand. No settings screen here.
+		if MiscellaneousSettings.current.keyboardAutoOffsetSetting != .top {
+			MiscellaneousSettings.current.set(keyboardAutoOffsetSetting: .top)
+		}
+
 		let tunnelConfig = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 			.appendingPathComponent("tunnel.txt")
 		let useTunnel = FileManager.default.fileExists(atPath: tunnelConfig.path)
