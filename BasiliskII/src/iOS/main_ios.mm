@@ -76,6 +76,20 @@ static void start_audio_session(void)
 	});
 }
 
+// SDL/audio_sdl.cpp: the host sound device only while the app is active (see there)
+extern void audio_set_app_active(bool active);
+
+static void watch_app_activity(void)
+{
+	NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+	[nc addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil
+				usingBlock:^(NSNotification *) { audio_set_app_active(false); }];
+	[nc addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil
+				usingBlock:^(NSNotification *) { audio_set_app_active(true); }];
+	[nc addObserverForName:UIApplicationWillTerminateNotification object:nil queue:nil
+				usingBlock:^(NSNotification *) { audio_set_app_active(false); }];
+}
+
 static NSString *documents_dir(void)
 {
 	return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
@@ -168,6 +182,7 @@ static int pb_sdl_main(int argc, char *argv[])
 	fprintf(stderr, "PocketBasilisk: prefs %s\n", cfg.c_str());
 	[PocketBasiliskBoot prepareSettings];	// PocketShaver settings: Ethernet address, touch input
 	start_audio_session();
+	watch_app_activity();
 	return basilisk_main((int)args.size() - 1, args.data());
 }
 
