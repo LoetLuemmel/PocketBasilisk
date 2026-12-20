@@ -161,10 +161,10 @@ static int slirp_input_fds[2] = { -1, -1 };	// fds of slirp input pipe
 #ifdef HAVE_LIBVDEPLUG
 static VDECONN *vde_conn;
 #endif
+static bool ready_to_receive = false;		// PocketShaver: set once the guest sends (Bonjour) or joins a multicast group
 #ifdef SHEEPSHAVER
 static bool net_open = false;				// Flag: initialization succeeded, network device open
 static uint8 ether_addr[6];					// Our Ethernet address
-static bool ready_to_receive = false;
 #else
 const bool ether_driver_opened = true;		// Flag: is the MacOS driver opened?
 #endif

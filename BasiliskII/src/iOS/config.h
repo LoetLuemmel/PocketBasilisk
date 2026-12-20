@@ -845,7 +845,7 @@
 #define OPTIMIZED_FLAGS
 #endif
 
-/* no etherhelper on iOS */
+#define ENABLE_MACOSX_ETHERHELPER   /* as in PocketShaver's iOS build: its Bonjour path uses this code */
 #define BINCUE              1
 
 #endif

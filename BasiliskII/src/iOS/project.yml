@@ -49,7 +49,8 @@ targets:
       - path: "../Unix/sys_unix.cpp"
       - path: "../Unix/timer_unix.cpp"
       - path: "../Unix/user_strings_unix.cpp"
-      - path: "../dummy/ether_dummy.cpp"
+      - path: "../Unix/ether_unix.cpp"
+      - path: "../MacOSX/runtool.c"
       - path: "../Unix/serial_unix.cpp"
       - path: "../Unix/rpc_unix.cpp"
       - path: "../Unix/sshpty.c"
@@ -60,6 +61,24 @@ targets:
       - path: "../dummy/clip_dummy.cpp"
       - path: "../dummy/scsi_dummy.cpp"
       - path: "../dummy/prefs_editor_dummy.cpp"
+      - path: "../slirp/bootp.c"
+      - path: "../slirp/cksum.c"
+      - path: "../slirp/debug.c"
+      - path: "../slirp/if.c"
+      - path: "../slirp/ip_icmp.c"
+      - path: "../slirp/ip_input.c"
+      - path: "../slirp/ip_output.c"
+      - path: "../slirp/mbuf.c"
+      - path: "../slirp/misc.c"
+      - path: "../slirp/sbuf.c"
+      - path: "../slirp/slirp.c"
+      - path: "../slirp/socket.c"
+      - path: "../slirp/tcp_input.c"
+      - path: "../slirp/tcp_output.c"
+      - path: "../slirp/tcp_subr.c"
+      - path: "../slirp/tcp_timer.c"
+      - path: "../slirp/tftp.c"
+      - path: "../slirp/udp.c"
       - path: "../uae_cpu_2021/basilisk_glue.cpp"
       - path: "../uae_cpu_2021/newcpu.cpp"
       - path: "../uae_cpu_2021/readcpu.cpp"
@@ -110,6 +129,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CLANG_CXX_LANGUAGE_STANDARD: gnu++17
         CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_MODULES: NO
         GCC_C_LANGUAGE_STANDARD: gnu99
         OTHER_CFLAGS: ["-fwrapv", "-w"]
         GCC_OPTIMIZATION_LEVEL: "2"

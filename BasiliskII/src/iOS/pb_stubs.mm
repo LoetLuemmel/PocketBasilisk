@@ -54,9 +54,6 @@ void objc_reportVideoSize(unsigned short width, unsigned short height, unsigned 
 	ADBSetTouchInput(true);
 }
 
-// slirp is compiled but not wired up (ether_dummy) in this proof of concept
-int  slirp_can_output(void) { return 0; }
-void slirp_output(const uint8 *, int) {}
 
 } // extern "C"
 
@@ -87,6 +84,19 @@ MonitorResolution::MonitorResolution(int w, int h, int i) : width(w), height(h),
 std::vector<MonitorResolution> objc_getAllMonitorResolutions(void) { return std::vector<MonitorResolution>(); }
 
 void install_audio_session_no_duck_hook(void) {}
+
+// Network (NetworkSettingsObjCCppHeader.h, BonjourManagerObjCCppHeader.h): always slirp
+bool objc_getNetworkServiceTypeIsBonjour() { return false; }
+void objc_bonjourSendData(uint8 *, int) {}
+void objc_reportBytesTransferred(int) {}
+
+// A fixed, locally administered MAC address ("PB" + 4 bytes), the same on every launch,
+// so the guest's DHCP lease and AppleTalk node stay stable.
+void objc_fetchHardwareAddressData(uint8 *p)
+{
+	static const uint8 mac[6] = {0x52, 0x42, 0x00, 0x68, 0x6b, 0x01};
+	memcpy(p, mac, 6);
+}
 
 const char *document_directory()
 {

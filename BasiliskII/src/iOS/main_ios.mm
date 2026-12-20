@@ -65,7 +65,8 @@ static void write_default_prefs(NSString *docs, NSString *prefsPath)
 		 "keycodes false\n"
 		 "bootdrive 0\n"
 		 "bootdriver 0\n"
-		 "idlewait true\n"];
+		 "idlewait true\n"
+		 "ether slirp\n"];
 	[p writeToFile:prefsPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
