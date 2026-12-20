@@ -592,6 +592,7 @@ public class OverlayViewController: UIViewController {
 	}
 
 	public override func viewDidLayoutSubviews() {
+		gestureInputView.sdlCoordinateView = view.superview	// SDL's view: held touches go to it directly
 		super.viewDidLayoutSubviews()
 		informationPositionConstraint?.constant = -view.bounds.height / 4
 		if let sdlView = view.superview, transformedSDLView === sdlView {

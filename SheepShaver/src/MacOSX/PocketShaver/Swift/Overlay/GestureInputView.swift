@@ -127,12 +127,132 @@ class GestureInputView: UIView {
 		return touches.filter { $0.type != .direct }
 	}
 
+	// MARK: Holding back a landing finger
+	//
+	// A three-finger swipe (keyboard, gamepad) starts with one finger, and its landing used
+	// to reach the Mac at once as a click at that spot: the swipe that opens the keyboard
+	// first clicked the desktop and took the focus from the window one wanted to type into.
+	// So a finger landing on an empty screen is held back for a moment. If three fingers
+	// are down by then, it is a gesture and the Mac sees none of its touches; otherwise the
+	// held landings go on (in order), late by at most `landingHoldTime`. A finger that lifts
+	// or moves off its spot ends the wait early, so taps and drags work as before. The
+	// Apple Pencil is never held back.
+
+	// Held landings are handed straight to SDL's view, not up the responder chain: UIKit
+	// drops a touch forwarded up the chain outside its own delivery (from a timer, or after
+	// the finger lifted), and one-finger taps then never reached the Mac (as with the pinch
+	// zoom, 2026-12-19). A quick tap's release follows its press by `tapReleaseDelay`: both
+	// at once would reach the Mac within one poll of the mouse, and the click would be lost.
+
+	/// SDL's view (set by OverlayViewController); touches go to it directly.
+	weak var sdlCoordinateView: UIView?
+
+	private static let landingHoldTime: TimeInterval = 0.12
+	private static let tapReleaseDelay: TimeInterval = 0.05
+	private static let landingHoldSlop: CGFloat = 10
+	private var heldLandings: [(touches: Set<UITouch>, event: UIEvent?)] = []
+	private var heldStart = [UITouch: CGPoint]()
+	private var landingHold: DispatchWorkItem?
+	private var gestureSuppressed = false	// three fingers landed while held: forward nothing
+
+	private func forwardBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if gestureSuppressed {
+			return
+		}
+		if landingHold != nil {
+			if touchDictionary.count >= 3 {
+				landingHold?.cancel()
+				landingHold = nil
+				heldLandings = []
+				heldStart = [:]
+				gestureSuppressed = true
+			} else {
+				holdLanding(touches, with: event)
+			}
+			return
+		}
+		if touchDictionary.count == touches.count, touches.allSatisfy({ $0.type == .direct }) {
+			holdLanding(touches, with: event)
+			let release = DispatchWorkItem { [weak self] in self?.releaseHeldLandings() }
+			landingHold = release
+			DispatchQueue.main.asyncAfter(deadline: .now() + Self.landingHoldTime, execute: release)
+			return
+		}
+		sendBegan(touches, with: event)
+	}
+
+	private func sendBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if let sdlView = sdlCoordinateView { sdlView.touchesBegan(touches, with: event) } else { super.touchesBegan(touches, with: event) }
+	}
+
+	private func sendMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if let sdlView = sdlCoordinateView { sdlView.touchesMoved(touches, with: event) } else { super.touchesMoved(touches, with: event) }
+	}
+
+	private func sendEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if let sdlView = sdlCoordinateView { sdlView.touchesEnded(touches, with: event) } else { super.touchesEnded(touches, with: event) }
+	}
+
+	private func sendCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if let sdlView = sdlCoordinateView { sdlView.touchesCancelled(touches, with: event) } else { super.touchesCancelled(touches, with: event) }
+	}
+
+	private func holdLanding(_ touches: Set<UITouch>, with event: UIEvent?) {
+		heldLandings.append((touches, event))
+		for touch in touches {
+			heldStart[touch] = touch.location(in: self)
+		}
+	}
+
+	private func releaseHeldLandings() {
+		landingHold?.cancel()
+		landingHold = nil
+		let landings = heldLandings
+		heldLandings = []
+		heldStart = [:]
+		for landing in landings {
+			sendBegan(landing.touches, with: landing.event)
+		}
+	}
+
+	/// For moved/ended/cancelled touches: whether they go on to the Mac.
+	/// Returns false when nothing (more) goes to the Mac for these touches.
+	private func forwardsFollowUp(_ touches: Set<UITouch>, ends: Bool, with event: UIEvent? = nil) -> Bool {
+		if gestureSuppressed {
+			return false
+		}
+		if landingHold != nil && ends {
+			// A quick tap, still held: press now, release a moment later
+			releaseHeldLandings()
+			DispatchQueue.main.asyncAfter(deadline: .now() + Self.tapReleaseDelay) { [weak self] in
+				self?.sendEnded(touches, with: event)
+			}
+			return false
+		}
+		if landingHold != nil {
+			let movedOff = touches.contains { touch in
+				guard let start = heldStart[touch] else { return false }
+				let p = touch.location(in: self)
+				return hypot(p.x - start.x, p.y - start.y) > Self.landingHoldSlop
+			}
+			if ends || movedOff {
+				releaseHeldLandings()
+			} else {
+				return false
+			}
+		}
+		return true
+	}
+
+	private func endGestureSuppressionIfLifted() {
+		if touchDictionary.isEmpty {
+			gestureSuppressed = false
+		}
+	}
+
 	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
 		let touches = palmFiltered(touches)
 		guard !touches.isEmpty else { return }
-		if state != .editingGamepad {
-			super.touchesBegan(touches, with: event)
-		}
 
 		if touchDictionary.count == 1,
 		   secondFingerTouch == nil {
@@ -141,6 +261,10 @@ class GestureInputView: UIView {
 
 		for touch in touches {
 			touchDictionary[touch] = touch.location(in: self)
+		}
+
+		if state != .editingGamepad {
+			forwardBegan(touches, with: event)
 		}
 
 		if touchDictionary.count >= 3 {
@@ -182,7 +306,9 @@ class GestureInputView: UIView {
 	override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
 		let touches = palmFiltered(touches)
 		guard !touches.isEmpty else { return }
-		super.touchesMoved(touches, with: event)
+		if forwardsFollowUp(touches, ends: false) {
+			sendMoved(touches, with: event)
+		}
 
 #if targetEnvironment(macCatalyst)
 		// A Catalyst mouse drag arrives as a single touch. Route it through the
@@ -258,11 +384,14 @@ class GestureInputView: UIView {
 	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
 		let touches = palmFiltered(touches)
 		guard !touches.isEmpty else { return }
-		super.touchesEnded(touches, with: event)
+		if forwardsFollowUp(touches, ends: true, with: event) {
+			sendEnded(touches, with: event)
+		}
 
 		for touch in touches {
 			touchDictionary[touch] = nil
 		}
+		defer { endGestureSuppressionIfLifted() }
 
 		if draggingMode == .twoFingers {
 			let fingerRelease: TwoFingerGestureFingerRelease
@@ -296,11 +425,14 @@ class GestureInputView: UIView {
 	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
 		let touches = palmFiltered(touches)
 		guard !touches.isEmpty else { return }
-		super.touchesCancelled(touches, with: event)
-		
+		if forwardsFollowUp(touches, ends: true, with: event) {
+			sendCancelled(touches, with: event)
+		}
+
 		for touch in touches {
 			touchDictionary[touch] = nil
 		}
+		defer { endGestureSuppressionIfLifted() }
 		if touchDictionary.count <= 1 {
 			secondFingerTouch = nil
 		}
