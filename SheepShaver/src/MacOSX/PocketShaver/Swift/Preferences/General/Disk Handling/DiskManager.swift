@@ -143,6 +143,7 @@ class DiskManager {
 	static let shared = DiskManager()
 
 	static let supportedFileExtensions = ["dsk", "dmg", "cdr", "iso", "cue", "toast", "img"]
+		+ (AppVariant.isPocketBasilisk ? ["hfv"] : [])	// Basilisk II's usual disk suffix
 	static let assumedCdRomFileExtensions = ["iso", "cdr", "toast", "cue"]
 
 	@MainActor
@@ -214,6 +215,25 @@ class DiskManager {
 		let newDiskArray = diskConfig.disks
 
 		return .init(oldArray: oldDiskArray, newArray: newDiskArray)
+	}
+
+	/// Mount switches and types from an existing emulator configuration (PocketBasilisk's
+	/// basilisk_prefs.txt), without writing preferences back.
+	@MainActor
+	func setEnabled(diskFilenames: Set<String>, cdFilenames: Set<String>) {
+		for index in diskConfig.disks.indices {
+			let filename = diskConfig.disks[index].filename
+			if cdFilenames.contains(filename) {
+				diskConfig.disks[index].isEnabled = true
+				diskConfig.disks[index].type = .cd
+			} else if diskFilenames.contains(filename) {
+				diskConfig.disks[index].isEnabled = true
+				diskConfig.disks[index].type = .disk
+			} else {
+				diskConfig.disks[index].isEnabled = false
+			}
+		}
+		diskConfig.processAndSaveAsCurrent()
 	}
 
 	@MainActor

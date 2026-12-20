@@ -39,6 +39,16 @@ enum AppVariant {
 #endif
 }
 
+/// Rows of PocketBasilisk's "Emulated Mac" section in the General tab. The cells and the
+/// basilisk_prefs.txt access live in BasiliskII/src/iOS/PocketBasiliskSettings.swift.
+enum BasiliskSettingRow: Hashable {
+	case rom
+	case model
+	case cpu
+	case ram
+	case screen
+}
+
 class PreferencesModel {
 
 	let mode: PreferencesLaunchMode

@@ -14,9 +14,12 @@ class PreferencesManager {
 	public static let shared = PreferencesManager()
 
 	func writePreferences() {
-		// PocketBasilisk: its own basilisk_prefs.txt holds disks, screen and network;
-		// writing these here would replace its disk list with this (empty) disk manager's.
-		guard !AppVariant.isPocketBasilisk else { return }
+#if POCKETBASILISK
+		// PocketBasilisk keeps Basilisk II's own keys (relative disk paths, its screen and
+		// network settings): only the disk list is written, to basilisk_prefs.txt.
+		PocketBasiliskPrefs.writeDisks()
+		return
+#endif
 
 		writeDiskPrefs()
 

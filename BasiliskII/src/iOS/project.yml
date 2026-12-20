@@ -114,6 +114,7 @@ targets:
         optional: true
       - path: "../iOS/main_ios.mm"
       - path: "../iOS/PocketBasiliskBoot.swift"
+      - path: "../iOS/PocketBasiliskSettings.swift"
       - path: "../iOS/pb_stubs.mm"
       - path: "../iOS/pb_sigsegv.cpp"
       - path: "../../../SheepShaver/src/MacOSX/PocketShaver/Swift/Services/Performance counter/PerformanceCounterObjC.mm"

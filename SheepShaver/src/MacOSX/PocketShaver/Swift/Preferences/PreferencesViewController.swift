@@ -141,6 +141,11 @@ public class PreferencesViewController: UIViewController {
 	public override func viewDidLoad() {
 		super.viewDidLoad()
 
+#if POCKETBASILISK
+		// The disk list's mount switches start from the disks in basilisk_prefs.txt
+		PocketBasiliskPrefs.syncDisksFromPrefs()
+#endif
+
 		view.backgroundColor = .white
 
 		view.addSubview(tabSegmentedControl)
@@ -343,7 +348,7 @@ public class PreferencesViewController: UIViewController {
 
 	private func updateBottomButton() {
 		if model.needsRestart {
-			bottomButton.setTitle("Restart", for: .normal)
+			bottomButton.setTitle(AppVariant.isPocketBasilisk ? "Shut Down Mac" : "Restart", for: .normal)
 			return
 		}
 
@@ -426,7 +431,45 @@ public class PreferencesViewController: UIViewController {
 		} catch {}
 	}
 
+	/// Closes the settings screen once the alert that asked is gone.
+	private func closeSettings(then completion: (() -> Void)?) {
+		DispatchQueue.main.async { [weak self] in
+			guard let self else { return }
+			(presentingViewController ?? self).dismiss(animated: true, completion: completion)
+		}
+	}
+
+	/// PocketBasilisk: the ADB power key (0x7f). System 7 answers it with its
+	/// "shut down your computer now?" dialog.
+	private func closeAndPressMacPowerKey() {
+		closeSettings {
+			objc_ADBKeyDown(0x7f)
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+				objc_ADBKeyUp(0x7f)
+			}
+		}
+	}
+
 	private func displayNeedsRestartDialogue() {
+		if AppVariant.isPocketBasilisk {
+			// Basilisk II reads its settings only when the app starts, and quitting the app would
+			// cut the 68k Mac off without a shutdown. So the Mac is asked to shut down (its power
+			// key); once it has, the app quits, and the next start uses the new settings. The
+			// Mac's own Special > Restart does not apply them.
+			let alertVC = UIAlertController(
+				title: "Restart needed",
+				message: "The changes take effect the next time PocketBasilisk starts. Shut down the Mac now? When it has shut down, open PocketBasilisk again. (Restart in the Mac's Special menu is not enough.)",
+				preferredStyle: .alert
+			)
+			alertVC.addAction(.init(title: "Shut Down Mac", style: .default, handler: { [weak self] _ in
+				self?.closeAndPressMacPowerKey()
+			}))
+			alertVC.addAction(.init(title: "Later", style: .cancel, handler: { [weak self] _ in
+				self?.closeSettings(then: nil)
+			}))
+			present(alertVC, animated: true)
+			return
+		}
 		let alertVC = UIAlertController(
 			title: "Restart needed",
 			message: "\(AppVariant.appName) needs to restart for the changes to take effect",

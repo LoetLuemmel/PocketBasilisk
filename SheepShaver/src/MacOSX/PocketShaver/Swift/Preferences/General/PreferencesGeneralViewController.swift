@@ -13,6 +13,7 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 		case setupInstructions
 		case bootstrap
 		case welcome
+		case basiliskMac
 		case disks
 		case gamepadOverlays
 		case iPadMouse
@@ -36,6 +37,7 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 		case welcome
 
 		// disks
+		case basiliskSetting(BasiliskSettingRow)
 		case diskActionBar
 		case disksEmptyState
 		case disksDisk(PreferencesGeneralModel.DiskEntry)
@@ -173,6 +175,14 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 				)
 			case .welcome:
 				return PreferencesGeneralWelcomeCell()
+			case .basiliskSetting(let row):
+#if POCKETBASILISK
+				return PocketBasiliskSettingCell(row: row, presenter: self) { [weak self] in
+					self?.model.changeSubject.send(.changeRequiringRestartAfterBootMade)
+				}
+#else
+				return UITableViewCell()
+#endif
 			case .diskActionBar:
 				return PreferencesGeneralDiskActionBarCell(
 					didTapOpenShareFolderButton: { [weak self] in
@@ -451,6 +461,8 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 				return nil
 			case .welcome:
 				return nil
+			case .basiliskMac:
+				return "Emulated Mac"
 			case .disks:
 				// iPhone stays unlabeled for space; iPad and Mac get the heading.
 				return UIDevice.deviceType == .iPhone ? nil : "Disks"
@@ -509,9 +521,18 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 	) {
 		var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
 
-		// PocketBasilisk: no setup instructions, ROM bootstrap or disk list here
-		// (PowerPC-specific, or kept in basilisk_prefs.txt)
-		if !AppVariant.isPocketBasilisk {
+		// PocketBasilisk: no setup instructions or PowerPC ROM bootstrap; its ROM, model,
+		// CPU, RAM and screen are in the "Emulated Mac" section instead
+		if AppVariant.isPocketBasilisk {
+			snapshot.appendSections([.basiliskMac])
+			snapshot.appendItems([
+				.basiliskSetting(.rom),
+				.basiliskSetting(.model),
+				.basiliskSetting(.cpu),
+				.basiliskSetting(.ram),
+				.basiliskSetting(.screen)
+			])
+		} else {
 
 		if !model.hasDismissedSetupInstructions {
 			snapshot.appendSections([.setupInstructions])
@@ -529,6 +550,8 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 			snapshot.appendSections([.welcome])
 			snapshot.appendItems([.welcome])
 		}
+
+		} // !AppVariant.isPocketBasilisk
 
 		snapshot.appendSections([.disks])
 		snapshot.appendItems([.diskActionBar])
@@ -549,8 +572,6 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 		if model.isDisplayingNoDiskFilesError {
 			snapshot.appendItems([.disksError])
 		}
-
-		} // !AppVariant.isPocketBasilisk
 
 		if UIDevice.deviceType != .mac {
 			snapshot.appendSections([.gamepadOverlays])
