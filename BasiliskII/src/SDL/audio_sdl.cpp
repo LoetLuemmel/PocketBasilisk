@@ -302,7 +302,8 @@ void AudioInit(void)
 
 	// "Audio enabled" off only silences host output; the guest still gets a
 	// sound device, since a lot of software refuses to run without one.
-	host_output_wanted = !objc_getSoundDisabled();
+	// The prefs file's "nosound" does the same (PocketBasilisk boots from basilisk_prefs.txt).
+	host_output_wanted = !objc_getSoundDisabled() && !PrefsFindBool("nosound");
 	mute_in_silent_mode = objc_getMuteInSilentMode();
 	install_audio_session_no_duck_hook();
 

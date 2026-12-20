@@ -1603,6 +1603,10 @@ bool VideoInit(bool classic)
 	mouse_wheel_lines = PrefsFindInt32("mousewheellines");
 	mouse_wheel_reverse = mouse_wheel_lines < 0;
 	if (mouse_wheel_reverse) mouse_wheel_lines = -mouse_wheel_lines;
+#if TARGET_OS_IPHONE && !PS_IOS_VIDEO
+	// Plain-SDL build (PocketBasilisk): touch input as in PocketShaver, without its relative-mouse boot mode
+	ADBSetTouchInput(!objc_getIPadMousePassthroughOn());
+#endif
 #if PS_IOS_VIDEO
 	bool touch_input = !objc_getIPadMousePassthroughOn();
 	ADBSetTouchInput(touch_input);
@@ -3400,6 +3404,9 @@ void setup_frame_rate() {
 #else
 const int VIDEO_REFRESH_HZ = 60;
 const int VIDEO_REFRESH_DELAY = 1000000 / VIDEO_REFRESH_HZ;
+#if TARGET_OS_IPHONE
+void setup_frame_rate() {}	// PocketShaver's settings call this; the plain-SDL build stays at 60 Hz
+#endif
 #endif
 
 #ifndef USE_CPU_EMUL_SERVICES

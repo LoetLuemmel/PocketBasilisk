@@ -447,6 +447,10 @@ static void gui_activate (GtkApplication *app)
 #endif
 #endif
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+extern "C" void objc_initOverlayViewController(void);	// PocketShaver's OverlayViewControllerObjC.mm
+#endif
+
 int main(int argc, char **argv)
 {
 #ifdef ENABLE_GTK3
@@ -820,6 +824,12 @@ int main(int argc, char **argv)
 	if (!InitAll(vmdir))
 		QuitEmulator();
 	D(bug("Initialization complete\n"));
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	// PocketShaver's touch overlay (keyboard, Pencil, gestures) over the SDL view,
+	// as SheepShaver's main_unix.cpp does after InitAll()
+	objc_initOverlayViewController();
+#endif
 
 	D(bug("Mac RAM starts at %p (%08x)\n", RAMBaseHost, RAMBaseMac));
 	D(bug("Mac ROM starts at %p (%08x)\n", ROMBaseHost, ROMBaseMac));

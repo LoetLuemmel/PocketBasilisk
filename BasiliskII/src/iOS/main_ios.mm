@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <unistd.h>
+#import "PocketShaver-Swift-ObjCHeader.h"
 
 int basilisk_main(int argc, char **argv);   // Unix/main_unix.cpp
 
@@ -59,7 +60,8 @@ static void write_default_prefs(NSString *docs, NSString *prefsPath)
 		 "fpu true\n"
 		 "jit false\n"
 		 "frameskip 1\n"
-		 "nosound false\n"
+		 "nosound true\n"   // off until audio shuts down cleanly (an exit with SDL audio running hung audiomxd)
+
 		 "nocdrom false\n"
 		 "nogui true\n"
 		 "keycodes false\n"
@@ -110,6 +112,7 @@ static int pb_sdl_main(int argc, char *argv[])
 	args.push_back((char *)cfg.c_str());
 	args.push_back(NULL);
 	fprintf(stderr, "PocketBasilisk: prefs %s\n", cfg.c_str());
+	[PocketBasiliskBoot prepareSettings];	// PocketShaver settings: Ethernet address, touch input
 	return basilisk_main((int)args.size() - 1, args.data());
 }
 

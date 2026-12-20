@@ -55,7 +55,13 @@ void objc_reportVideoSize(unsigned short width, unsigned short height, unsigned 
 								(width == 1024 && height == 768) ||
 								(width == 1152 && height == 870);
 	BOOL isJaggyCursorResolution = !isClassicResolution &&
-							(depth == APPLE_8_BIT || depth == APPLE_16_BIT);
+							
+#ifdef SHEEPSHAVER
+							(depth == APPLE_8_BIT || depth == APPLE_16_BIT)
+#else
+							(depth == VDEPTH_8BIT || depth == VDEPTH_16BIT)   // Basilisk II (PocketBasilisk)
+#endif
+							;
 
 	if (isJaggyCursorResolution) {
 		[LocalNotificationObjCProxy sendJaggyCursorResolutionSelected];
