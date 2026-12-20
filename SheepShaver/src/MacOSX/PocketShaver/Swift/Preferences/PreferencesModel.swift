@@ -25,6 +25,20 @@ enum PreferencesChange {
 	case gamepadLayoutsDidUpdate
 }
 
+/// PocketBasilisk (Basilisk II for the 68k Macs, BasiliskII/src/iOS) builds this UI too, with the
+/// Swift condition POCKETBASILISK. Its emulator settings (ROM, disks, RAM, screen, CPU) live in
+/// Documents/basilisk_prefs.txt, so its settings screen shows only the interface settings and never
+/// writes SheepShaver's emulator preferences.
+enum AppVariant {
+#if POCKETBASILISK
+	static let isPocketBasilisk = true
+	static let appName = "PocketBasilisk"
+#else
+	static let isPocketBasilisk = false
+	static let appName = "PocketShaver"
+#endif
+}
+
 class PreferencesModel {
 
 	let mode: PreferencesLaunchMode

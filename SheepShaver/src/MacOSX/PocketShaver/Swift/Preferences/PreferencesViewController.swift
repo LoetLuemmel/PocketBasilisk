@@ -33,11 +33,17 @@ public class PreferencesViewController: UIViewController {
 			case .advanced: "Advanced"
 			}
 		}
+
+		/// PocketBasilisk has no Graphics tab: its screen is set in basilisk_prefs.txt, and
+		/// filters, frame rate and acceleration belong to PocketShaver's Metal renderer.
+		static var visible: [Tab] {
+			allCases.filter { !(AppVariant.isPocketBasilisk && $0 == .graphics) }
+		}
 	}
 
 	private lazy var tabSegmentedControl: UISegmentedControl = {
 		let segmentedControl = UISegmentedControl.withoutConstraints()
-		for (index, tab) in Tab.allCases.enumerated() {
+		for (index, tab) in Tab.visible.enumerated() {
 			segmentedControl.insertSegment(withTitle: tab.label, at: index, animated: false)
 		}
 		segmentedControl.selectedSegmentIndex = 0
@@ -423,7 +429,7 @@ public class PreferencesViewController: UIViewController {
 	private func displayNeedsRestartDialogue() {
 		let alertVC = UIAlertController(
 			title: "Restart needed",
-			message: "PocketShaver needs to restart for the changes to take effect",
+			message: "\(AppVariant.appName) needs to restart for the changes to take effect",
 			preferredStyle: .alert
 		)
 		alertVC.addAction(.init(title: "Restart", style: .default, handler: { _ in
@@ -441,7 +447,7 @@ public class PreferencesViewController: UIViewController {
 
 	@objc
 	private func tabSegmentedControlChanged() {
-		display(tab: Tab.allCases[tabSegmentedControl.selectedSegmentIndex])
+		display(tab: Tab.visible[tabSegmentedControl.selectedSegmentIndex])
 	}
 
 	@objc

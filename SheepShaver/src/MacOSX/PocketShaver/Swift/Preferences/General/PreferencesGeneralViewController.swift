@@ -509,6 +509,10 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 	) {
 		var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
 
+		// PocketBasilisk: no setup instructions, ROM bootstrap or disk list here
+		// (PowerPC-specific, or kept in basilisk_prefs.txt)
+		if !AppVariant.isPocketBasilisk {
+
 		if !model.hasDismissedSetupInstructions {
 			snapshot.appendSections([.setupInstructions])
 			snapshot.appendItems([.setupInstructions])
@@ -545,6 +549,8 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 		if model.isDisplayingNoDiskFilesError {
 			snapshot.appendItems([.disksError])
 		}
+
+		} // !AppVariant.isPocketBasilisk
 
 		if UIDevice.deviceType != .mac {
 			snapshot.appendSections([.gamepadOverlays])
@@ -603,10 +609,12 @@ class PreferencesGeneralViewController: PreferencesTableViewController {
 		}
 
 		snapshot.appendSections([.resources])
-		snapshot.appendItems([
-			.resourcesSetupInstuctions,
-			.resourcesBootstrapCompatiblityList
-		])
+		if !AppVariant.isPocketBasilisk {
+			snapshot.appendItems([
+				.resourcesSetupInstuctions,
+				.resourcesBootstrapCompatiblityList
+			])
+		}
 		if UIDevice.deviceType != .mac {
 			snapshot.appendItems([.resourcesTwoFingerSteeringOnboarding])
 		}

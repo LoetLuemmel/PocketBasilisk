@@ -14,6 +14,10 @@ class PreferencesManager {
 	public static let shared = PreferencesManager()
 
 	func writePreferences() {
+		// PocketBasilisk: its own basilisk_prefs.txt holds disks, screen and network;
+		// writing these here would replace its disk list with this (empty) disk manager's.
+		guard !AppVariant.isPocketBasilisk else { return }
+
 		writeDiskPrefs()
 
 		objc_addString("seriala", "/dev/null")

@@ -299,6 +299,7 @@ targets:
         CLANG_ENABLE_OBJC_ARC: YES
         CLANG_ENABLE_MODULES: NO
         GCC_PREFIX_HEADER: PocketBasilisk-Prefix.h
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) POCKETBASILISK"
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: "../../../SheepShaver/src/MacOSX/Supporting files/PocketShaver-Bridging-Header.h"
         SWIFT_OBJC_INTERFACE_HEADER_NAME: PocketShaver-Swift-ObjCHeader.h

@@ -440,8 +440,14 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 	private func reloadData() {
 		var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
 
-		snapshot.appendSections([.ramSetting])
-		snapshot.appendItems([.ramSetting])
+		// PocketBasilisk: RAM, CPU, CD-ROM speed and ROM live in basilisk_prefs.txt or are
+		// PowerPC-only; it has no startup settings screen and no frame counter.
+		let isBasilisk = AppVariant.isPocketBasilisk
+
+		if !isBasilisk {
+			snapshot.appendSections([.ramSetting])
+			snapshot.appendItems([.ramSetting])
+		}
 
 
 		snapshot.appendSections([.clipboardSharing])
@@ -487,15 +493,15 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		}
 
 		snapshot.appendSections([.performanceMetrics])
-		snapshot.appendItems([
-			.performanceMetricsFpsCounterToggle,
-			.performanceMetricsNetworkTransferRateToggle
-		])
+		if !isBasilisk {
+			snapshot.appendItems([.performanceMetricsFpsCounterToggle])
+		}
+		snapshot.appendItems([.performanceMetricsNetworkTransferRateToggle])
 
 		snapshot.appendSections([.uiOptions])
 		if UIDevice.deviceType != .mac {
 			snapshot.appendItems([.uiOptionsHoverJustAbove])
-			if model.shouldDisplayAlwaysLandscapeModeOption {
+			if model.shouldDisplayAlwaysLandscapeModeOption && !isBasilisk {
 				snapshot.appendItems([.uiOptionsAlwaysBootInLandscapeMode])
 			}
 		}
@@ -508,9 +514,11 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 				.uiOptionsGamepadScrollInverted
 			])
 		}
-		snapshot.appendItems([.uiOptionsShowPreferencesAtLaunch])
-		if model.skipPreferencesScreenAtLaunch {
-			snapshot.appendItems([.uiOptionsShowPreferencesAtLaunchOffInfo])
+		if !isBasilisk {
+			snapshot.appendItems([.uiOptionsShowPreferencesAtLaunch])
+			if model.skipPreferencesScreenAtLaunch {
+				snapshot.appendItems([.uiOptionsShowPreferencesAtLaunchOffInfo])
+			}
 		}
 
 		if model.supportsHaptics {
@@ -522,6 +530,8 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 				.hapticFeedbackKeysJoystickToggle
 			])
 		}
+
+		if !isBasilisk {
 
 		snapshot.appendSections([.cpuEmulation])
 		snapshot.appendItems([
@@ -548,6 +558,8 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 				.bootstrap
 			])
 		}
+
+		} // !isBasilisk
 
 		dataSource.apply(snapshot)
 	}
