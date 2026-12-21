@@ -44,6 +44,7 @@ Status: early. It runs well on the author's iPad, but has not been tested widely
 
 No ROMs or system software are included. You need a 68k Mac ROM image (for example
 from a Quadra) and a disk image that you are allowed to use.
+You find details on https://emaculation.com
 
 ## Building
 
@@ -53,10 +54,10 @@ developer account for signing.
 ```sh
 cd BasiliskII/src/iOS
 
-# 1. Static GMP + MPFR for iOS arm64 (once; goes to ThirdParty/, not in git)
+# 1. Static GMP + MPFR for iOS arm64 (once; goes to ThirdParty/)
 ./build_mpfr.sh
 
-# 2. Your signing team and bundle id prefix (not in git)
+# 2. Your signing team and bundle id prefix (Enter your Apple Developer Account details)
 cat > Signing.local.xcconfig <<'CFG'
 DEVELOPMENT_TEAM = ABCDE12345
 PB_BUNDLE_ID_PREFIX = com.yourname
