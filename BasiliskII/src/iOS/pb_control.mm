@@ -26,7 +26,7 @@
 #include "sysdeps.h"
 #include "adb.h"
 
-#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 #include <arpa/inet.h>
 #include <atomic>
 #include <errno.h>
@@ -46,6 +46,9 @@ static NSString *const kEnabledKey = @"PocketBasiliskControlPort";
 // Set by the switch; the listener thread checks it at least every 0.5 s and ends itself.
 static std::atomic<bool> enabled(false);
 static std::atomic<bool> running(false);
+// Set when the app comes back to the front: iOS may have taken the socket away in the
+// background without the socket showing an error, so the listener opens a fresh one.
+static std::atomic<bool> reopen(false);
 
 extern "C" int pb_tunnel_stats(char *buffer, size_t size);	// BonjourManagerObjC.mm
 
@@ -142,14 +145,12 @@ static void serve_client(int fd)
 	close(fd);
 }
 
-static void *control_thread(void *)
+// A listening socket on 127.0.0.1:kControlPort, or -1.
+static int open_listener(void)
 {
-	pthread_setname_np("pb-control");
 	int s = socket(AF_INET, SOCK_STREAM, 0);
-	if (s < 0) {
-		running = false;
-		return NULL;
-	}
+	if (s < 0)
+		return -1;
 	int one = 1;
 	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 	struct sockaddr_in addr;
@@ -158,22 +159,54 @@ static void *control_thread(void *)
 	addr.sin_port = htons(kControlPort);
 	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(s, 2) < 0) {
-		fprintf(stderr, "pb-control: cannot listen on 127.0.0.1:%d\n", kControlPort);
 		close(s);
-		running = false;
-		return NULL;
+		return -1;
 	}
-	NSLog(@"PocketBasilisk: control port on 127.0.0.1:%d", kControlPort);
+	return s;
+}
+
+static void *control_thread(void *)
+{
+	pthread_setname_np("pb-control");
+	int s = -1;
+	bool reported = false;
 	while (enabled) {
+		if (reopen.exchange(false) && s >= 0) {
+			close(s);
+			s = -1;
+		}
+		if (s < 0) {
+			// First start, or iOS took the socket away while the app was in the
+			// background: open it (again), retrying every 0.5 s.
+			s = open_listener();
+			if (s < 0) {
+				if (!reported)
+					NSLog(@"PocketBasilisk: cannot listen on 127.0.0.1:%d, retrying", kControlPort);
+				reported = true;
+				usleep(500000);
+				continue;
+			}
+			reported = false;
+			NSLog(@"PocketBasilisk: control port on 127.0.0.1:%d", kControlPort);
+		}
 		struct pollfd p = {s, POLLIN, 0};
-		if (poll(&p, 1, 500) <= 0)
+		int r = poll(&p, 1, 500);
+		if (r == 0 || (r < 0 && errno == EINTR))
 			continue;	// timeout: check the switch again
-		int c = accept(s, NULL, NULL);
-		if (c < 0)
-			continue;
-		serve_client(c);
+		int c = -1;
+		if (r > 0 && !(p.revents & (POLLERR | POLLHUP | POLLNVAL)))
+			c = accept(s, NULL, NULL);
+		if (c >= 0) {
+			serve_client(c);
+		} else if (r < 0 || (p.revents & (POLLERR | POLLHUP | POLLNVAL))
+				   || (errno != EINTR && errno != EAGAIN && errno != ECONNABORTED)) {
+			NSLog(@"PocketBasilisk: control port socket lost (errno %d), reopening", errno);
+			close(s);
+			s = -1;
+		}
 	}
-	close(s);
+	if (s >= 0)
+		close(s);
 	NSLog(@"PocketBasilisk: control port closed");
 	running = false;
 	return NULL;
@@ -199,4 +232,6 @@ void pb_start_control_port(void)
 	apply_setting();
 	[[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
 		object:nil queue:nil usingBlock:^(NSNotification *) { apply_setting(); }];
+	[[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
+		object:nil queue:nil usingBlock:^(NSNotification *) { reopen = true; }];
 }
