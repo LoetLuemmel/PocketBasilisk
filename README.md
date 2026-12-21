@@ -19,7 +19,7 @@ PocketShaver too go back to it as pull requests.
 
 <p align="center"><em>System 7.6.1 starting up, and its desktop with 128 MB, on an iPad Pro 10.5"</em></p>
 
-Elevator Pitch: [youTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj)
+Elevator Pitch: [YouTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj)
 
 Status: early. It runs well on the author's iPad, but has not been tested widely.
 
