@@ -88,7 +88,17 @@ PocketShaver's own README is in [docs/PocketShaver-README.md](docs/PocketShaver-
 ## License
 
 GNU General Public License, version 2 or later, like Basilisk II and PocketShaver.
-See [LICENSE](LICENSE).
+The full text of the license is in [LICENSE](LICENSE).
+
+> This program is free software; you can redistribute it and/or modify
+> it under the terms of the GNU General Public License as published by
+> the Free Software Foundation; either version 2 of the License, or
+> (at your option) any later version.
+>
+> This program is distributed in the hope that it will be useful,
+> but WITHOUT ANY WARRANTY; without even the implied warranty of
+> MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+> GNU General Public License for more details.
 
 "Macintosh", "Mac OS" and "System 7" are trademarks of Apple Inc. This project is not
 affiliated with Apple. It is maintained separately from PocketShaver.
