@@ -17,9 +17,9 @@ PocketShaver too go back to it as pull requests.
   <img src="docs/images/pocketbasilisk-desktop.png" alt="The System 7.6.1 desktop in PocketBasilisk with the About This Computer window: 128 MB" width="400">
 </p>
 
-Elevator Pitch: [youTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj)
-
 <p align="center"><em>System 7.6.1 starting up, and its desktop with 128 MB, on an iPad Pro 10.5"</em></p>
+
+Elevator Pitch: [youTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj)
 
 Status: early. It runs well on the author's iPad, but has not been tested widely.
 
