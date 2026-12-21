@@ -10,10 +10,14 @@ System 7 runs on an iPad. It is a sister project with Carl's
 agreement; PocketShaver remains the place for PowerPC emulation. Fixes that help
 PocketShaver too go back to it as pull requests.
 
+
+
 <p align="center">
   <img src="docs/images/pocketbasilisk-startup.png" alt="System 7.6.1 starting up in PocketBasilisk on an iPad Pro 10.5 inch" width="400">
   <img src="docs/images/pocketbasilisk-desktop.png" alt="The System 7.6.1 desktop in PocketBasilisk with the About This Computer window: 128 MB" width="400">
 </p>
+
+[youTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj) by Carl Björkman: the iOS
 
 <p align="center"><em>System 7.6.1 starting up, and its desktop with 128 MB, on an iPad Pro 10.5"</em></p>
 
