@@ -11,10 +11,11 @@ agreement; PocketShaver remains the place for PowerPC emulation. Fixes that help
 PocketShaver too go back to it as pull requests.
 
 <p align="center">
-  <img src="docs/images/pocketbasilisk-startup.png" alt="System 7.6.1 starting up in PocketBasilisk on an iPad Pro 10.5 inch" width="600">
+  <img src="docs/images/pocketbasilisk-startup.png" alt="System 7.6.1 starting up in PocketBasilisk on an iPad Pro 10.5 inch" width="400">
+  <img src="docs/images/pocketbasilisk-desktop.png" alt="The System 7.6.1 desktop in PocketBasilisk with the About This Computer window: 128 MB" width="400">
 </p>
 
-<p align="center"><em>System 7.6.1 starting up on an iPad Pro 10.5"</em></p>
+<p align="center"><em>System 7.6.1 starting up, and its desktop with 128 MB, on an iPad Pro 10.5"</em></p>
 
 Status: early. It runs well on the author's iPad, but has not been tested widely.
 
