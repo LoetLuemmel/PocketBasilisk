@@ -20,6 +20,7 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		case cpuEmulation
 		case cdromSpeed
 		case bootstrap
+		case automation	// PocketBasilisk only
 	}
 
 	enum Row: Hashable {
@@ -75,6 +76,10 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 
 		//bootstrap
 		case bootstrap
+
+		// automation (PocketBasilisk only)
+		case controlPortToggle
+		case controlPortInfo
 	}
 
 	private let model: PreferencesAdvancedModel
@@ -323,6 +328,17 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 					self?.model.skipPreferencesScreenAtLaunch = !isOn
 					self?.reloadData()
 				}
+			case .controlPortToggle:
+				return PreferencesEnabledSettingCell(
+					title: "Control port",
+					isOn: UserDefaults.standard.bool(forKey: AppVariant.controlPortKey)
+				) { isOn in
+					UserDefaults.standard.set(isOn, forKey: AppVariant.controlPortKey)
+				}
+			case .controlPortInfo:
+				return PreferencesCardInformationCell(
+					text: "Lets a computer connected over USB send key presses and clicks to the emulated Mac (port 9120 on the device itself, for example with iproxy). It has no password, and other apps on this device could use it too, so leave it off unless you need it."
+				)
 			case .uiOptionsShowPreferencesAtLaunchOffInfo:
 				return PreferencesCardInformationCell(
 					text: "PocketShaver boots immidiately upon launch. If boot is not possible due to the current configuration, preferences will be shown instead."
@@ -428,6 +444,8 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 				return "CD-ROM playback speed"
 			case .bootstrap:
 				return "Bootstrap"
+			case .automation:
+				return "Automation"
 			}
 		}
 
@@ -558,6 +576,11 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		}
 
 		} // !isBasilisk
+
+		if isBasilisk {
+			snapshot.appendSections([.automation])
+			snapshot.appendItems([.controlPortToggle, .controlPortInfo])
+		}
 
 		dataSource.apply(snapshot)
 	}

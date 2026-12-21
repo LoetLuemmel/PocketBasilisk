@@ -28,7 +28,7 @@ Bonjour sessions and the LAN tunnel are unencrypted. Use them on networks and wi
 
 ## Control port
 
-For automation, PocketBasilisk listens on port 9120 of the device's own loopback address (`127.0.0.1`) while it is running. It accepts commands that press keys, move the mouse, and click in the emulated Mac, and it reports network counters. It is not reachable from the network. It can be reached from a computer connected over USB (with a tool such as `iproxy`) and, in principle, by other apps on the same device. It has no password.
+The control port is off by default. Only if you turn on **Advanced → Automation → Control port**, PocketBasilisk listens on port 9120 of the device's own loopback address (`127.0.0.1`) until you turn it off again. It accepts commands that press keys, move the mouse, and click in the emulated Mac, and it reports network counters. It is not reachable from the network. It can be reached from a computer connected over USB (with a tool such as `iproxy`) and, in principle, by other apps on the same device. It has no password, so leave it off unless you need it.
 
 ## Logs
 

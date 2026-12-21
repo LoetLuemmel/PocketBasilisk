@@ -37,6 +37,10 @@ enum AppVariant {
 	static let isPocketBasilisk = false
 	static let appName = "PocketShaver"
 #endif
+
+	/// PocketBasilisk's control port (BasiliskII/src/iOS/pb_control.mm) runs only while this
+	/// UserDefaults switch is on; off by default.
+	static let controlPortKey = "PocketBasiliskControlPort"
 }
 
 /// Rows of PocketBasilisk's "Emulated Mac" section in the General tab. The cells and the

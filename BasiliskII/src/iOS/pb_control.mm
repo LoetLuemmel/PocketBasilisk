@@ -5,6 +5,11 @@
  *  hung guest (a "Sorry, a system error occurred" bomb, where the in-guest
  *  AppleBridge daemon is stopped too) can still be answered from the Mac.
  *
+ *  Off by default: Settings > Advanced > Automation > "Control port" turns it on
+ *  (UserDefaults key PocketBasiliskControlPort). It has no password, and other apps
+ *  on the device could reach it, so it only runs while that switch is on; flipping
+ *  the switch starts or stops it at once.
+ *
  *  Listens on 127.0.0.1:9120 only: reach it over USB with
  *    iproxy 9120 9120 -u <udid>
  *  One text command per line, one reply line each:
@@ -21,7 +26,11 @@
 #include "sysdeps.h"
 #include "adb.h"
 
+#import <Foundation/Foundation.h>
 #include <arpa/inet.h>
+#include <atomic>
+#include <errno.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -32,6 +41,11 @@
 #include <unistd.h>
 
 static const int kControlPort = 9120;
+static NSString *const kEnabledKey = @"PocketBasiliskControlPort";
+
+// Set by the switch; the listener thread checks it at least every 0.5 s and ends itself.
+static std::atomic<bool> enabled(false);
+static std::atomic<bool> running(false);
 
 extern "C" int pb_tunnel_stats(char *buffer, size_t size);	// BonjourManagerObjC.mm
 
@@ -97,8 +111,14 @@ static void serve_client(int fd)
 {
 	char buf[256];
 	size_t len = 0;
-	for (;;) {
+	struct timeval tv = {0, 500000};
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	int one = 1;
+	setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+	while (enabled) {
 		ssize_t r = recv(fd, buf + len, sizeof(buf) - 1 - len, 0);
+		if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+			continue;	// timeout: check the switch again
 		if (r <= 0)
 			break;
 		len += (size_t)r;
@@ -126,8 +146,10 @@ static void *control_thread(void *)
 {
 	pthread_setname_np("pb-control");
 	int s = socket(AF_INET, SOCK_STREAM, 0);
-	if (s < 0)
+	if (s < 0) {
+		running = false;
 		return NULL;
+	}
 	int one = 1;
 	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
 	struct sockaddr_in addr;
@@ -138,20 +160,43 @@ static void *control_thread(void *)
 	if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(s, 2) < 0) {
 		fprintf(stderr, "pb-control: cannot listen on 127.0.0.1:%d\n", kControlPort);
 		close(s);
+		running = false;
 		return NULL;
 	}
-	for (;;) {
+	NSLog(@"PocketBasilisk: control port on 127.0.0.1:%d", kControlPort);
+	while (enabled) {
+		struct pollfd p = {s, POLLIN, 0};
+		if (poll(&p, 1, 500) <= 0)
+			continue;	// timeout: check the switch again
 		int c = accept(s, NULL, NULL);
 		if (c < 0)
 			continue;
 		serve_client(c);
 	}
+	close(s);
+	NSLog(@"PocketBasilisk: control port closed");
+	running = false;
 	return NULL;
 }
 
+// Starts or stops the listener to match the switch.
+static void apply_setting(void)
+{
+	bool want = [[NSUserDefaults standardUserDefaults] boolForKey:kEnabledKey];
+	enabled = want;
+	if (want && !running.exchange(true)) {
+		pthread_t t;
+		if (pthread_create(&t, NULL, control_thread, NULL) == 0)
+			pthread_detach(t);
+		else
+			running = false;
+	}
+}
+
+// Called once at launch: applies the switch now and whenever the settings change.
 void pb_start_control_port(void)
 {
-	pthread_t t;
-	if (pthread_create(&t, NULL, control_thread, NULL) == 0)
-		pthread_detach(t);
+	apply_setting();
+	[[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
+		object:nil queue:nil usingBlock:^(NSNotification *) { apply_setting(); }];
 }

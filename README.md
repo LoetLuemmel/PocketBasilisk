@@ -26,8 +26,9 @@ Status: early. It runs well on the author's iPad, but has not been tested widely
 - Networking: slirp (internet), or PocketShaver's Bonjour LAN mode, optionally over a
   UDP tunnel to a Linux bridge, so AppleTalk and AppleShare reach real machines on
   the LAN
-- A control port on `127.0.0.1:9120` (reachable over USB with `iproxy`) to send keys and
-  clicks from a computer, e.g. to answer a system error dialog
+- An optional control port on `127.0.0.1:9120` (reachable over USB with `iproxy`) to send
+  keys and clicks from a computer, e.g. to answer a system error dialog. It is off by
+  default: turn it on under Settings → Advanced → Automation.
 
 No ROMs or system software are included. You need a 68k Mac ROM image (for example
 from a Quadra) and a disk image that you are allowed to use.
