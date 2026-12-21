@@ -1,3 +1,4 @@
 gen/
 PocketBasilisk.xcodeproj/
 ThirdParty/
+Signing.local.xcconfig

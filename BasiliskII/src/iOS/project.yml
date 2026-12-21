@@ -2,12 +2,15 @@
 # Generate with:  cd BasiliskII/src/iOS && xcodegen
 name: PocketBasilisk
 options:
-  bundleIdPrefix: de.sealog
+  bundleIdPrefix: com.example
   deploymentTarget:
     iOS: "15.0"
+# Team and bundle id come from Signing.xcconfig (see there).
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
-    DEVELOPMENT_TEAM: JS247U27UY
     CODE_SIGN_STYLE: Automatic
 targets:
   PocketBasilisk:
@@ -293,7 +296,7 @@ targets:
       - sdk: UIKit.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: de.sealog.pocketbasilisk
+        PRODUCT_BUNDLE_IDENTIFIER: $(PB_BUNDLE_ID_PREFIX).pocketbasilisk
         PRODUCT_NAME: PocketBasilisk
         INFOPLIST_FILE: Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"

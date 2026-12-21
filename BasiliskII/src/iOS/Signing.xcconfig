@@ -1,0 +1,14 @@
+// Code signing for your own build.
+//
+// Put your Apple developer team and a bundle id prefix of your own into
+// Signing.local.xcconfig next to this file (it is not in git), e.g.:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PB_BUNDLE_ID_PREFIX = com.yourname
+//
+// Without it the build uses the placeholders below and cannot be signed.
+
+DEVELOPMENT_TEAM =
+PB_BUNDLE_ID_PREFIX = com.example
+
+#include? "Signing.local.xcconfig"
