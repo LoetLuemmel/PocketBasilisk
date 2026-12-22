@@ -56,6 +56,10 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		case uiOptionsGamepadScrollInverted
 		case uiOptionsShowPreferencesAtLaunch
 		case uiOptionsShowPreferencesAtLaunchOffInfo
+		case uiOptionsPinchZoom
+		case uiOptionsPinchZoomInfo
+		case uiOptionsLongKeyPress
+		case uiOptionsLongKeyPressInfo
 
 		// hapticFeedback
 		case hapticFeedbackSwipeGesturesToggle
@@ -328,6 +332,28 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 					self?.model.skipPreferencesScreenAtLaunch = !isOn
 					self?.reloadData()
 				}
+			case .uiOptionsPinchZoom:
+				return PreferencesEnabledSettingCell(
+					title: "Pinch to zoom",
+					isOn: InputOptions.pinchZoom
+				) { isOn in
+					InputOptions.pinchZoom = isOn
+				}
+			case .uiOptionsPinchZoomInfo:
+				return PreferencesCardInformationCell(
+					text: "Two fingers zoom the Mac screen up to 5x; while zoomed, two fingers moving together pan it. Not while the on-screen keyboard is open."
+				)
+			case .uiOptionsLongKeyPress:
+				return PreferencesEnabledSettingCell(
+					title: "Long key press",
+					isOn: InputOptions.longKeyPress
+				) { isOn in
+					InputOptions.longKeyPress = isOn
+				}
+			case .uiOptionsLongKeyPressInfo:
+				return PreferencesCardInformationCell(
+					text: "On-screen keyboard keys are held down for 30 ms instead of 5 ms, so the emulated Mac does not miss or reorder them. Typing is a little slower."
+				)
 			case .controlPortToggle:
 				return PreferencesEnabledSettingCell(
 					title: "Control port",
@@ -527,6 +553,10 @@ class PreferencesAdvancedViewController: PreferencesTableViewController {
 		snapshot.appendItems([.uiOptionsReportClipboardSharingActivity])
 		if UIDevice.deviceType != .mac {
 			snapshot.appendItems([
+				.uiOptionsPinchZoom,
+				.uiOptionsPinchZoomInfo,
+				.uiOptionsLongKeyPress,
+				.uiOptionsLongKeyPressInfo,
 				.uiOptionsKeysJoystickDeadZone,
 				.uiOptionsGamepadScrollSpeed,
 				.uiOptionsGamepadScrollInverted

@@ -71,9 +71,10 @@ class HiddenInputFieldDelegate: NSObject, UITextFieldDelegate {
 		}
 	}
 
-	/// Time between consecutive keys of a multi-character input. One key takes 10 ms
-	/// (down, shift up, up); the guest reads the ADB keyboard at about 60 Hz.
-	static let keySpacing: TimeInterval = 0.04
+	/// Time between consecutive keys of a multi-character input. One key takes 10 ms, or
+	/// 45 ms with the long key press (InputInteractionModel); the guest reads the ADB
+	/// keyboard at about 60 Hz, and one key must end before the next begins.
+	static var keySpacing: TimeInterval { InputOptions.longKeyPress ? 0.06 : 0.04 }
 
 	private func sdlKey(for str: String, keyboard: Keyboard?) -> HiddenInputFieldOutput? {
 		if keyboard == .de, str.count == 1, let char = str.first,

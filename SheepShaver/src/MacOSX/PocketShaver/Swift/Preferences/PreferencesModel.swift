@@ -43,6 +43,25 @@ enum AppVariant {
 	static let controlPortKey = "PocketBasiliskControlPort"
 }
 
+/// Touch and keyboard switches under Advanced > UI options, kept in UserDefaults and read
+/// where they act, so a change takes effect at once. Both are on unless switched off.
+enum InputOptions {
+	static let pinchZoomKey = "InputPinchZoom"
+	static let longKeyPressKey = "InputLongKeyPress"
+
+	/// Two fingers pinch to zoom the Mac screen (GestureInputView, OverlayViewController).
+	static var pinchZoom: Bool {
+		get { UserDefaults.standard.object(forKey: pinchZoomKey) as? Bool ?? true }
+		set { UserDefaults.standard.set(newValue, forKey: pinchZoomKey) }
+	}
+
+	/// On-screen keyboard keys are held 30 ms instead of 5 ms (InputInteractionModel).
+	static var longKeyPress: Bool {
+		get { UserDefaults.standard.object(forKey: longKeyPressKey) as? Bool ?? true }
+		set { UserDefaults.standard.set(newValue, forKey: longKeyPressKey) }
+	}
+}
+
 /// Rows of PocketBasilisk's "Emulated Mac" section in the General tab. The cells and the
 /// basilisk_prefs.txt access live in BasiliskII/src/iOS/PocketBasiliskSettings.swift.
 enum BasiliskSettingRow: Hashable {

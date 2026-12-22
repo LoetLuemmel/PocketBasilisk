@@ -8,13 +8,81 @@
 import UIKit
 
 class PreferencesLicensesCell: UITableViewCell {
+#if POCKETBASILISK
+	/// PocketBasilisk runs the Basilisk II core, with GNU MPFR and GMP for its FPU.
+	/// The SheepShaver entry below stays, because the app's interface comes from PocketShaver.
+	private static let emulatorLicense = """
+<b>Basilisk II</b>
+kanjitalk755/macemu
+Copyright (C) 1997-2008 Christian Bauer et al.
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, write to the Free Software
+Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+
+
+<b>GNU MPFR</b>
+mpfr.org (version 4.2.1)
+Copyright 1999-2023 Free Software Foundation, Inc.
+Contributed by the AriC and Caramba projects, INRIA.
+
+The GNU MPFR Library is free software; you can redistribute it and/or modify
+it under the terms of the GNU Lesser General Public License as published by
+the Free Software Foundation; either version 3 of the License, or (at your
+option) any later version.
+
+The GNU MPFR Library is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+License for more details.
+
+You should have received a copy of the GNU Lesser General Public License
+along with the GNU MPFR Library. If not, see https://www.gnu.org/licenses/.
+
+
+<b>GNU MP (GMP)</b>
+gmplib.org (version 6.3.0)
+Copyright 1991, 1993-1997, 1999-2016, 2020, 2021 Free Software Foundation, Inc.
+
+The GNU MP Library is free software; you can redistribute it and/or modify
+it under the terms of either:
+* the GNU Lesser General Public License as published by the Free Software Foundation; either version 3 of the License, or (at your option) any later version.
+or
+* the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
+or both in parallel, as here.
+
+The GNU MP Library is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received copies of the GNU General Public License and the
+GNU Lesser General Public License along with the GNU MP Library. If not,
+see https://www.gnu.org/licenses/.
+
+
+"""
+#else
+	private static let emulatorLicense = ""
+#endif
+
 	private lazy var contentLabel: UILabel = {
 		let label = UILabel.withoutConstraints()
 		label.numberOfLines = 0
 		label.lineBreakMode = .byWordWrapping
 		label.font = .systemFont(ofSize: 14)
 		label.textColor = Colors.secondaryText
-		label.attributedText =
+		label.attributedText = (Self.emulatorLicense +
   """
 <b>SheepShaver</b>
 kanjitalk755/macemu
@@ -72,7 +140,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-""".withTagsReplaced(by: .init(boldAppearance: .init(font: .boldSystemFont(ofSize: 14), color: Colors.primaryText)))
+""").withTagsReplaced(by: .init(boldAppearance: .init(font: .boldSystemFont(ofSize: 14), color: Colors.primaryText)))
 
 		return label
 	}()

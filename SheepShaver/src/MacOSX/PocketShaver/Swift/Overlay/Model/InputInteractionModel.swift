@@ -246,34 +246,50 @@ class InputInteractionModel {
 			press(stroke)
 			return
 		}
+		let lead = Self.modifierLeadTime, hold = Self.keyHoldTime
 		if hiddenInputFieldOutput.withShift {
 			handle(SDLKey.shift, isDown: true)
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.005) { [weak self] in
+			DispatchQueue.main.asyncAfter(deadline: .now() + lead) { [weak self] in
 				self?.handle(hiddenInputFieldOutput.key, isDown: true)
 			}
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in
-				self?.handle(SDLKey.shift, isDown: false)
+			DispatchQueue.main.asyncAfter(deadline: .now() + lead + hold) { [weak self] in
 				self?.handle(hiddenInputFieldOutput.key, isDown: false)
+			}
+			DispatchQueue.main.asyncAfter(deadline: .now() + 2 * lead + hold - 0.005) { [weak self] in
+				self?.handle(SDLKey.shift, isDown: false)
 			}
 		} else {
 			handle(hiddenInputFieldOutput.key, isDown: true)
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.005) { [weak self] in
+			DispatchQueue.main.asyncAfter(deadline: .now() + hold) { [weak self] in
 				self?.handle(hiddenInputFieldOutput.key, isDown: false)
 			}
 		}
 	}
+
+	// A typed key's press and release used to reach the ADB keyboard 5 ms apart, about
+	// the same instant for the guest, which reads the keyboard at about 60 Hz. With the
+	// long key press (a switch in the settings, on by default) the key is held 30 ms and
+	// Shift/Option go down 10 ms before it and up after it: one key takes 45 ms.
+
+	/// How long a typed key is held down.
+	static var keyHoldTime: TimeInterval { InputOptions.longKeyPress ? 0.03 : 0.005 }
+	/// Shift/Option go down this long before the key.
+	static var modifierLeadTime: TimeInterval { InputOptions.longKeyPress ? 0.01 : 0.005 }
 
 	/// One keystroke of the guest's own layout: modifiers down, key down, key up, modifiers up.
 	private func press(_ stroke: MacKeystroke) {
 		var modifiers = [Int]()
 		if stroke.shift { modifiers.append(SDLKey.shift.enValue) }
 		if stroke.option { modifiers.append(SDLKey.alt.enValue) }
+		let lead = Self.modifierLeadTime, hold = Self.keyHoldTime
 		modifiers.forEach { objc_ADBKeyDown($0) }
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.005) {
+		DispatchQueue.main.asyncAfter(deadline: .now() + lead) {
 			objc_ADBKeyDown(stroke.code)
 		}
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) {
+		DispatchQueue.main.asyncAfter(deadline: .now() + lead + hold) {
 			objc_ADBKeyUp(stroke.code)
+		}
+		DispatchQueue.main.asyncAfter(deadline: .now() + 2 * lead + hold - 0.005) {
 			modifiers.reversed().forEach { objc_ADBKeyUp($0) }
 		}
 	}
@@ -310,7 +326,17 @@ class InputInteractionModel {
 
 	func handleFinishTwoFingerGesture() {
 		endSecondFingerClickIfEligible(mustPerformClick: true)
+		finishSecondFingerDragIfNeeded()
+	}
 
+	/// The two fingers turned out to be a pinch: undo the second-finger click (a press
+	/// already sent is released, none is added) and any second-finger drag.
+	func cancelTwoFingerGestureForZoom() {
+		endSecondFingerClickIfEligible(mustPerformClick: false)
+		finishSecondFingerDragIfNeeded()
+	}
+
+	private func finishSecondFingerDragIfNeeded() {
 		if isSecondFingerDragging {
 			isSecondFingerDragging = false
 
