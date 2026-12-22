@@ -18,6 +18,7 @@
  *    RETURN                KEY 0x24 (default button, e.g. "Restart" in a bomb)
  *    CLICK <x> <y>         move to guest pixel x,y and click
  *    MOVE <x> <y>          move only
+ *    INTERRUPT [n]         Command-period, n times (1-5): stops an MPW tool, a dialog
  *    POWER                 ADB power key (shut-down dialog)
  *    REBOOT                Control-Command-Power (forced restart)
  *    NET                   LAN tunnel counters (tx/rx, echoes, errors, reopens)
@@ -89,6 +90,24 @@ static void handle(const char *line, char *reply, size_t n)
 			ADBMouseClick(0);
 		}
 		snprintf(reply, n, "OK %s %d %d", cmd, x, y);
+	} else if (!strcasecmp(cmd, "INTERRUPT")) {
+		// Command-period, the classic Mac "stop": cancels a running MPW
+		// tool or ToolServer script, a dialog, a Finder copy. It goes
+		// straight into the ADB queue, so it works while the guest's own
+		// automation (AppleBridge) is busy or blocked. The frontmost app
+		// receives it; an app in a hard loop without events does not.
+		int times = (argc >= 2) ? atoi(a) : 1;
+		if (times < 1) times = 1;
+		if (times > 5) times = 5;
+		for (int i = 0; i < times; i++) {
+			if (i) usleep(400000);
+			ADBKeyDown(0x37);	// Command
+			usleep(30000);
+			key_press(0x2f);	// period
+			usleep(30000);
+			ADBKeyUp(0x37);
+		}
+		snprintf(reply, n, "OK INTERRUPT %d", times);
 	} else if (!strcasecmp(cmd, "POWER")) {
 		key_press(0x7f);
 		snprintf(reply, n, "OK POWER");
@@ -106,7 +125,7 @@ static void handle(const char *line, char *reply, size_t n)
 		pb_tunnel_stats(stats, sizeof(stats));
 		snprintf(reply, n, "OK NET %s", stats);
 	} else {
-		snprintf(reply, n, "ERR unknown command (PING KEY RETURN CLICK MOVE POWER REBOOT NET)");
+		snprintf(reply, n, "ERR unknown command (PING KEY RETURN CLICK MOVE INTERRUPT POWER REBOOT NET)");
 	}
 }
 

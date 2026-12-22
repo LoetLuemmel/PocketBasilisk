@@ -34,7 +34,8 @@ Status: early. It runs well on the author's iPad, but has not been tested widely
   UDP tunnel to a Linux bridge, so AppleTalk and AppleShare reach real machines on
   the LAN (bridge program: will be published separately)
 - An optional control port on `127.0.0.1:9120` (reachable over USB with `iproxy`) to send
-  keys and clicks from a computer, e.g. to answer a system error dialog. It is off by
+  keys and clicks from a computer, e.g. to answer a system error dialog, or Command-period
+  (`INTERRUPT`) to stop a long-running tool in the emulated Mac. It is off by
   default: turn it on in the app's settings (gear button in the keyboard bar) →
   Advanced → Automation.
 
