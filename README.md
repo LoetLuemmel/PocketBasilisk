@@ -10,12 +10,16 @@ System 7 runs on an iPad. It is a sister project with Carl's
 agreement; PocketShaver remains the place for PowerPC emulation. Fixes that help
 PocketShaver too go back to it as pull requests.
 
+
+
 <p align="center">
   <img src="docs/images/pocketbasilisk-startup.png" alt="System 7.6.1 starting up in PocketBasilisk on an iPad Pro 10.5 inch" width="400">
   <img src="docs/images/pocketbasilisk-desktop.png" alt="The System 7.6.1 desktop in PocketBasilisk with the About This Computer window: 128 MB" width="400">
 </p>
 
 <p align="center"><em>System 7.6.1 starting up, and its desktop with 128 MB, on an iPad Pro 10.5"</em></p>
+
+Elevator Pitch: [YouTube Video](https://youtu.be/zZr3M18m3rw?si=hf0iGd-X3Woxmibj)
 
 Status: early. It runs well on the author's iPad, but has not been tested widely.
 
@@ -41,6 +45,7 @@ Status: early. It runs well on the author's iPad, but has not been tested widely
 
 No ROMs or system software are included. You need a 68k Mac ROM image (for example
 from a Quadra) and a disk image that you are allowed to use.
+You find details on https://emaculation.com
 
 ## Building
 
@@ -50,10 +55,10 @@ developer account for signing.
 ```sh
 cd BasiliskII/src/iOS
 
-# 1. Static GMP + MPFR for iOS arm64 (once; goes to ThirdParty/, not in git)
+# 1. Static GMP + MPFR for iOS arm64 (once; goes to ThirdParty/)
 ./build_mpfr.sh
 
-# 2. Your signing team and bundle id prefix (not in git)
+# 2. Your signing team and bundle id prefix (Enter your Apple Developer Account details)
 cat > Signing.local.xcconfig <<'CFG'
 DEVELOPMENT_TEAM = ABCDE12345
 PB_BUNDLE_ID_PREFIX = com.yourname
